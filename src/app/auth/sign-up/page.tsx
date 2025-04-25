@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { FaEnvelope, FaLock, FaEye, FaEyeSlash, FaUser } from "react-icons/fa";
+import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -26,20 +26,26 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-const formSchema = z.object({
-  name: z.string().min(2, "Имя должно содержать не менее 2 символов"),
-  email: z.string().email("Неверный формат email"),
-  password: z.string().min(6, "Пароль должен быть не менее 6 символов"),
-});
+const formSchema = z
+  .object({
+    name: z.string().min(2, "Имя должно содержать не менее 2 символов"),
+    email: z.string().email("Неверный формат email"),
+    password: z.string().min(6, "Пароль должен быть не менее 6 символов"),
+    password_confirmation: z
+      .string()
+      .min(6, "Пароль должен быть не менее 6 символов"),
+  })
+  .refine((data) => data.password === data.password_confirmation, {
+    message: "Пароли не совпадают",
+    path: ["password_confirmation"],
+  });
 
 type FormData = z.infer<typeof formSchema>;
 
 export default function SignUpPage() {
   const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const router = useRouter();
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const { register, isLoading, error } = useAuth();
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
@@ -47,29 +53,12 @@ export default function SignUpPage() {
       name: "",
       email: "",
       password: "",
+      password_confirmation: "",
     },
   });
 
-  const onSubmit = async () => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      // Имитация запроса к API
-      // В реальном приложении здесь был бы запрос к бэкенду
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-
-      // Перенаправление на страницу верификации
-      router.push("/auth/verify-email");
-    } catch  {
-      setError("Ошибка при регистрации. Пожалуйста, попробуйте снова.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const togglePasswordVisibility = () => {
-    setShowPassword(!showPassword);
+  const onSubmit = async (data: FormData) => {
+    await register(data);
   };
 
   return (
@@ -150,8 +139,9 @@ export default function SignUpPage() {
                       <FaLock className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
                       <Button
                         type="button"
-                        className="absolute right-0 top-0 h-10 w-10 rounded-md hover:bg-gray-100"
-                        onClick={togglePasswordVisibility}
+                        variant="ghost"
+                        className="absolute right-0 top-0 h-10 w-10 rounded-md hover:bg-gray-100 p-0"
+                        onClick={() => setShowPassword(!showPassword)}
                       >
                         {showPassword ? (
                           <FaEyeSlash className="h-4 w-4" />
@@ -164,15 +154,54 @@ export default function SignUpPage() {
                   </FormItem>
                 )}
               />
+              <FormField
+                control={form.control}
+                name="password_confirmation"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-sm font-medium text-gray-900">
+                      Подтвердите пароль
+                    </FormLabel>
+                    <div className="relative">
+                      <FormControl>
+                        <Input
+                          placeholder="******"
+                          type={showConfirmPassword ? "text" : "password"}
+                          {...field}
+                          className="pl-10 h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm"
+                        />
+                      </FormControl>
+                      <FaLock className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="absolute right-0 top-0 h-10 w-10 rounded-md hover:bg-gray-100 p-0"
+                        onClick={() =>
+                          setShowConfirmPassword(!showConfirmPassword)
+                        }
+                      >
+                        {showConfirmPassword ? (
+                          <FaEyeSlash className="h-4 w-4" />
+                        ) : (
+                          <FaEye className="h-4 w-4" />
+                        )}
+                      </Button>
+                    </div>
+                    <FormMessage className="text-sm font-medium text-red-500" />
+                  </FormItem>
+                )}
+              />
               {error && (
-                <div className="text-sm font-medium text-red-500">{error}</div>
+                <div className="text-sm font-medium text-red-500 p-2 bg-red-50 rounded">
+                  {typeof error === "string" ? error : "Ошибка при регистрации"}
+                </div>
               )}
               <Button
                 type="submit"
                 className="w-full bg-blue-500 text-white hover:bg-blue-600 h-10 px-4 py-2 rounded-md"
-                disabled={loading}
+                disabled={isLoading}
               >
-                {loading ? "Регистрация..." : "Зарегистрироваться"}
+                {isLoading ? "Регистрация..." : "Зарегистрироваться"}
               </Button>
             </form>
           </Form>

@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useAuth } from "@/hooks/useAuth";
 import { FaEnvelope } from "react-icons/fa";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,39 +21,31 @@ import {
 } from "@/components/ui/input-otp";
 
 export default function VerifyEmailPage() {
-  const [value, setValue] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [code, setCode] = useState("");
+  const [email, setEmail] = useState("");
   const [resending, setResending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { verify, isLoading, error } = useAuth();
 
-  const router = useRouter();
+  useEffect(() => {
+    const storedEmail = sessionStorage.getItem("email");
+    if (storedEmail) {
+      setEmail(storedEmail);
+    }
+  }, []);
 
-  const handleComplete = async () => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      // Имитация запроса к API
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-
-      // Перенаправление на страницу входа
-      router.push("/auth/login");
-    } catch {
-      setError("Неверный код подтверждения");
-    } finally {
-      setLoading(false);
+  const handleComplete = async (value: string) => {
+    if (value.length === 6 && email) {
+      await verify({ email, verification_code: value });
     }
   };
 
   const handleResendCode = async () => {
     setResending(true);
-    setError(null);
-
     try {
-      // Имитация запроса к API
+      // In a real application, you would call an API to resend the code
       await new Promise((resolve) => setTimeout(resolve, 1000));
-    } catch {
-      setError("Ошибка при отправке кода");
+    } catch (error) {
+      console.error("Failed to resend code:", error);
     } finally {
       setResending(false);
     }
@@ -77,69 +69,45 @@ export default function VerifyEmailPage() {
           <div className="flex justify-center">
             <InputOTP
               maxLength={6}
-              value={value}
-              onChange={(val) => setValue(val)}
+              value={code}
+              onChange={setCode}
               onComplete={handleComplete}
-              disabled={loading}
-            >
-              <InputOTPGroup>
-                <InputOTPSlot
-                  className="h-10 w-10 relative flex items-center justify-center rounded-md border border-gray-200 bg-white"
-                  isActive={false}
-                  char=""
-                  placeholderChar=" "
-                  hasFakeCaret={false}
-                />
-                <InputOTPSlot
-                  className="h-10 w-10 relative flex items-center justify-center rounded-md border border-gray-200 bg-white"
-                  isActive={false}
-                  char=""
-                  placeholderChar=" "
-                  hasFakeCaret={false}
-                />
-                <InputOTPSlot
-                  className="h-10 w-10 relative flex items-center justify-center rounded-md border border-gray-200 bg-white"
-                  isActive={false}
-                  char=""
-                  placeholderChar=" "
-                  hasFakeCaret={false}
-                />
-              </InputOTPGroup>
-              <InputOTPSeparator />
-              <InputOTPGroup>
-                <InputOTPSlot
-                  className="h-10 w-10 relative flex items-center justify-center rounded-md border border-gray-200 bg-white"
-                  isActive={false}
-                  char=""
-                  placeholderChar=" "
-                  hasFakeCaret={false}
-                />
-                <InputOTPSlot
-                  className="h-10 w-10 relative flex items-center justify-center rounded-md border border-gray-200 bg-white"
-                  isActive={false}
-                  char=""
-                  placeholderChar=" "
-                  hasFakeCaret={false}
-                />
-                <InputOTPSlot
-                  className="h-10 w-10 relative flex items-center justify-center rounded-md border border-gray-200 bg-white"
-                  isActive={false}
-                  char=""
-                  placeholderChar=" "
-                  hasFakeCaret={false}
-                />
-              </InputOTPGroup>
-            </InputOTP>
+              disabled={isLoading}
+              render={({ slots }) => (
+                <div className="flex gap-2">
+                  <InputOTPGroup>
+                    {slots.slice(0, 3).map((slot, index) => (
+                      <InputOTPSlot
+                        key={index}
+                        {...slot}
+                        className="h-10 w-10 text-center relative flex items-center justify-center rounded-md border border-gray-200 bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+                      />
+                    ))}
+                  </InputOTPGroup>
+                  <InputOTPSeparator />
+                  <InputOTPGroup>
+                    {slots.slice(3, 6).map((slot, index) => (
+                      <InputOTPSlot
+                        key={index + 3}
+                        {...slot}
+                        className="h-10 w-10 text-center relative flex items-center justify-center rounded-md border border-gray-200 bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+                      />
+                    ))}
+                  </InputOTPGroup>
+                </div>
+              )}
+            />
           </div>
           {error && (
-            <div className="text-sm font-medium text-red-500 text-center">
-              {error}
+            <div className="text-sm font-medium text-red-500 text-center p-2 bg-red-50 rounded">
+              {typeof error === "string" ? error : "Неверный код подтверждения"}
             </div>
           )}
           <div className="text-sm text-center text-gray-500">
             Не получили код?{" "}
             <Button
-              className="p-0 h-auto text-blue-500 bg-transparent hover:bg-transparent hover:underline"
+              variant="link"
+              className="p-0 h-auto text-blue-500 underline"
               onClick={handleResendCode}
               disabled={resending}
             >
@@ -149,7 +117,10 @@ export default function VerifyEmailPage() {
         </CardContent>
         <CardFooter className="flex flex-col space-y-4 p-6 pt-0">
           <Link href="/auth/login" className="w-full">
-            <Button className="w-full border border-gray-200 bg-white text-gray-900 hover:bg-gray-100 h-10 px-4 py-2 rounded-md">
+            <Button
+              variant="outline"
+              className="w-full border border-gray-200 bg-white text-gray-900 hover:bg-gray-100 h-10 px-4 py-2 rounded-md"
+            >
               Вернуться к входу
             </Button>
           </Link>

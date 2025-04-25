@@ -1,4 +1,3 @@
-// src/components/layout/header.tsx
 "use client";
 import Link from "next/link";
 import { useState, useEffect } from "react";
@@ -13,9 +12,11 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { useAuth } from "@/hooks/useAuth";
 
 export const Header = () => {
   const { isAuthenticated } = useAppSelector((state) => state.auth);
+  const { user } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const pathname = usePathname();
 
@@ -152,7 +153,8 @@ export const Header = () => {
                 variant="ghost"
                 className="justify-start px-3 py-2 text-sm font-medium rounded-md hover:bg-gray-100"
                 onClick={() => {
-                  /* Add logout functionality */
+                  const { logout } = useAuth();
+                  logout();
                 }}
               >
                 Выход

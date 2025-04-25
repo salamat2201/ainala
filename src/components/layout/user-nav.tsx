@@ -1,6 +1,5 @@
-// src/components/layout/user-nav.tsx
 "use client";
-import { useAppDispatch, useAppSelector } from "@/lib/store";
+import { useAppSelector } from "@/lib/store";
 import Link from "next/link";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -19,7 +18,7 @@ import {
   FaClipboardList,
   FaPlusCircle,
 } from "react-icons/fa";
-import { logout } from "@/features/auth/authSlice";
+import { useAuth } from "@/hooks/useAuth";
 import { useMediaQuery } from "@/hooks/use-media-query";
 
 interface UserNavProps {
@@ -27,12 +26,12 @@ interface UserNavProps {
 }
 
 export function UserNav({ onMenuOpen }: UserNavProps) {
-  const dispatch = useAppDispatch();
   const { user } = useAppSelector((state) => state.auth);
+  const { logout } = useAuth();
   const isMobile = useMediaQuery("(max-width: 768px)");
 
   const handleLogout = () => {
-    dispatch(logout());
+    logout();
   };
 
   const handleClick = () => {
@@ -47,12 +46,14 @@ export function UserNav({ onMenuOpen }: UserNavProps) {
         className="relative h-8 w-8 rounded-full bg-transparent hover:bg-gray-100"
         onClick={handleClick}
       >
-        {isMobile && <Avatar className="h-8 w-8 relative flex shrink-0 overflow-hidden rounded-full">
-          <AvatarImage src={user?.avatar} alt={user?.name} />
-          <AvatarFallback className="bg-blue-500 text-white flex h-full w-full items-center justify-center">
-            {user?.name?.charAt(0)?.toUpperCase()}
-          </AvatarFallback>
-        </Avatar>}
+        {isMobile && (
+          <Avatar className="h-8 w-8 relative flex shrink-0 overflow-hidden rounded-full">
+            <AvatarImage src={user?.avatar} alt={user?.name} />
+            <AvatarFallback className="bg-blue-500 text-white flex h-full w-full items-center justify-center">
+              {user?.name?.charAt(0)?.toUpperCase()}
+            </AvatarFallback>
+          </Avatar>
+        )}
       </Button>
 
       {/* Only show dropdown on larger screens */}

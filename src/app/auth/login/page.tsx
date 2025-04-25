@@ -1,15 +1,11 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { FaEnvelope, FaLock, FaEye, FaEyeSlash } from "react-icons/fa";
-
-import { useAppDispatch } from "@/lib/store";
-import { loginSuccess } from "@/features/auth/authSlice";
-import { UserRole } from "@/types";
+import { useAuth } from "@/hooks/useAuth";
 
 import {
   Form,
@@ -39,12 +35,8 @@ const formSchema = z.object({
 type FormData = z.infer<typeof formSchema>;
 
 export default function LoginPage() {
-  const router = useRouter();
-  const dispatch = useAppDispatch();
-
+  const { login, isLoading, error } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
@@ -55,34 +47,11 @@ export default function LoginPage() {
   });
 
   const onSubmit = async (data: FormData) => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      const mockResponse = {
-        user: {
-          id: "1",
-          name: "Тестовый Пользователь",
-          email: data.email,
-          role: "user" as UserRole,
-        },
-        token: "mock_jwt_token",
-      };
-
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-
-      dispatch(loginSuccess(mockResponse));
-
-      router.push("/account");
-    } catch  {
-      setError("Неверный email или пароль");
-    } finally {
-      setLoading(false);
-    }
+    await login(data);
   };
 
   const togglePasswordVisibility = () => {
-    setShowPassword((prev) => !prev);
+    setShowPassword(!showPassword);
   };
 
   return (
@@ -140,7 +109,7 @@ export default function LoginPage() {
                       <Button
                         type="button"
                         variant="ghost"
-                        className="absolute right-0 top-0 h-10 w-10 rounded-md hover:bg-gray-100"
+                        className="absolute right-0 top-0 h-10 w-10 rounded-md hover:bg-gray-100 p-0"
                         onClick={togglePasswordVisibility}
                       >
                         {showPassword ? (
@@ -156,15 +125,17 @@ export default function LoginPage() {
               />
 
               {error && (
-                <div className="text-sm font-medium text-red-500">{error}</div>
+                <div className="text-sm font-medium text-red-500 p-2 bg-red-50 rounded">
+                  {typeof error === 'string' ? error : 'Неверный email или пароль'}
+                </div>
               )}
 
               <Button
                 type="submit"
                 className="w-full h-10 rounded-md bg-blue-500 px-4 py-2 text-white hover:bg-blue-600"
-                disabled={loading}
+                disabled={isLoading}
               >
-                {loading ? "Вход..." : "Войти"}
+                {isLoading ? "Вход..." : "Войти"}
               </Button>
             </form>
           </Form>
