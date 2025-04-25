@@ -28,7 +28,7 @@ InputOTPGroup.displayName = "InputOTPGroup"
 const InputOTPSlot = React.forwardRef<
   React.ElementRef<"div">,
   SlotProps & React.ComponentPropsWithoutRef<"div">
->(({ char, hasFakeCaret, isActive, className, ...props }, ref) => {
+>(({ char, hasFakeCaret, isActive,placeholderChar, className, ...props }, ref) => {
   return (
     <div
       ref={ref}

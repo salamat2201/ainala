@@ -1,0 +1,59 @@
+import { User } from "@/types";
+
+// Request types
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface RegisterRequest {
+  name: string;
+  email: string;
+  password: string;
+  password_confirmation: string;
+}
+
+export interface VerifyEmailRequest {
+  email: string;
+  verification_code: number;
+}
+
+// Response types
+export interface LoginResponse {
+  message: string;
+  token: string;
+  user?: User;
+}
+
+export interface RegisterResponse {
+  message: string;
+}
+
+export interface VerifyEmailResponse {
+  message: string;
+  user: User;
+}
+
+export interface LogoutResponse {
+  message: string;
+}
+
+export interface UserResponse {
+  id?: string;
+  name: string;
+  surname: string | null;
+  email: string;
+  photo_url: string | null;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+// State type
+export interface AuthState {
+  user: User | null;
+  token: string | null;
+  isAuthenticated: boolean;
+  isLoading: boolean;
+  error: string | null;
+}

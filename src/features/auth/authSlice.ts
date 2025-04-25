@@ -1,15 +1,7 @@
-import { createSlice, createAsyncThunk, PayloadAction } from "@reduxjs/toolkit";
+import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
+import { AuthState } from "./types";
+import * as authService from "./authService";
 import { User, UserRole } from "@/types";
-import { setCookie, deleteCookie } from "@/lib/cookies";
-import axios from "axios";
-
-export interface AuthState {
-  user: User | null;
-  token: string | null;
-  isAuthenticated: boolean;
-  isLoading: boolean;
-  error: string | null;
-}
 
 const initialState: AuthState = {
   user: null,
@@ -19,6 +11,7 @@ const initialState: AuthState = {
   error: null,
 };
 
+// Register user
 export const registerUser = createAsyncThunk(
   "auth/register",
   async (
@@ -31,9 +24,7 @@ export const registerUser = createAsyncThunk(
     { rejectWithValue }
   ) => {
     try {
-      const response = await axios.post("/api/register", userData);
-      sessionStorage.setItem("email", userData.email);
-      return response.data;
+      return await authService.register(userData);
     } catch (error: any) {
       if (error.response && error.response.data) {
         return rejectWithValue(error.response.data);
@@ -43,15 +34,15 @@ export const registerUser = createAsyncThunk(
   }
 );
 
+// Verify email
 export const verifyEmail = createAsyncThunk(
   "auth/verifyEmail",
   async (
-    data: { email: string; verification_code: string },
+    data: { email: string; verification_code: number },
     { rejectWithValue }
   ) => {
     try {
-      const response = await axios.post("/api/verify-email", data);
-      return response.data;
+      return await authService.verifyEmail(data);
     } catch (error: any) {
       if (error.response && error.response.data) {
         return rejectWithValue(error.response.data);
@@ -61,6 +52,7 @@ export const verifyEmail = createAsyncThunk(
   }
 );
 
+// Login user
 export const loginUser = createAsyncThunk(
   "auth/login",
   async (
@@ -68,10 +60,7 @@ export const loginUser = createAsyncThunk(
     { rejectWithValue }
   ) => {
     try {
-      const response = await axios.post("/api/login", credentials);
-      const { token } = response.data;
-      setCookie("token", token, 7); // Store token in cookie for 7 days
-      return response.data;
+      return await authService.login(credentials);
     } catch (error: any) {
       if (error.response && error.response.data) {
         return rejectWithValue(error.response.data);
@@ -81,25 +70,12 @@ export const loginUser = createAsyncThunk(
   }
 );
 
+// Logout user
 export const logoutUser = createAsyncThunk(
   "auth/logout",
   async (_, { rejectWithValue }) => {
     try {
-      const token = document.cookie.replace(
-        /(?:(?:^|.*;\s*)token\s*=\s*([^;]*).*$)|^.*$/,
-        "$1"
-      );
-      const response = await axios.post(
-        "/api/logout",
-        {},
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-      deleteCookie("token");
-      return response.data;
+      return await authService.logout();
     } catch (error: any) {
       if (error.response && error.response.data) {
         return rejectWithValue(error.response.data);
@@ -109,24 +85,12 @@ export const logoutUser = createAsyncThunk(
   }
 );
 
+// Fetch user data
 export const fetchUserData = createAsyncThunk(
   "auth/fetchUser",
   async (_, { rejectWithValue }) => {
     try {
-      const token = document.cookie.replace(
-        /(?:(?:^|.*;\s*)token\s*=\s*([^;]*).*$)|^.*$/,
-        "$1"
-      );
-      if (!token) {
-        return rejectWithValue({ message: "No token found" });
-      }
-
-      const response = await axios.get("/api/user", {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-      return response.data;
+      return await authService.getUserProfile();
     } catch (error: any) {
       if (error.response && error.response.data) {
         return rejectWithValue(error.response.data);
@@ -140,14 +104,6 @@ const authSlice = createSlice({
   name: "auth",
   initialState,
   reducers: {
-    setCredentials: (
-      state,
-      action: PayloadAction<{ user: User; token: string }>
-    ) => {
-      state.user = action.payload.user;
-      state.token = action.payload.token;
-      state.isAuthenticated = true;
-    },
     resetAuth: (state) => {
       state.user = null;
       state.token = null;
@@ -174,12 +130,9 @@ const authSlice = createSlice({
       state.isLoading = true;
       state.error = null;
     });
-    builder.addCase(
-      verifyEmail.fulfilled,
-      (state, action: PayloadAction<any>) => {
-        state.isLoading = false;
-      }
-    );
+    builder.addCase(verifyEmail.fulfilled, (state) => {
+      state.isLoading = false;
+    });
     builder.addCase(verifyEmail.rejected, (state, action) => {
       state.isLoading = false;
       state.error = action.payload as string;
@@ -190,14 +143,11 @@ const authSlice = createSlice({
       state.isLoading = true;
       state.error = null;
     });
-    builder.addCase(
-      loginUser.fulfilled,
-      (state, action: PayloadAction<any>) => {
-        state.isLoading = false;
-        state.isAuthenticated = true;
-        state.token = action.payload.token;
-      }
-    );
+    builder.addCase(loginUser.fulfilled, (state, action) => {
+      state.isLoading = false;
+      state.isAuthenticated = true;
+      state.token = action.payload.token;
+    });
     builder.addCase(loginUser.rejected, (state, action) => {
       state.isLoading = false;
       state.error = action.payload as string;
@@ -221,20 +171,17 @@ const authSlice = createSlice({
     builder.addCase(fetchUserData.pending, (state) => {
       state.isLoading = true;
     });
-    builder.addCase(
-      fetchUserData.fulfilled,
-      (state, action: PayloadAction<any>) => {
-        state.isLoading = false;
-        state.isAuthenticated = true;
-        state.user = {
-          id: action.payload.id || "",
-          name: action.payload.name,
-          email: action.payload.email,
-          role: action.payload.status as UserRole,
-          avatar: action.payload.photo_url,
-        };
-      }
-    );
+    builder.addCase(fetchUserData.fulfilled, (state, action) => {
+      state.isLoading = false;
+      state.isAuthenticated = true;
+      state.user = {
+        id: action.payload.id || "",
+        name: action.payload.name,
+        email: action.payload.email,
+        role: action.payload.status as UserRole,
+        avatar: action.payload.photo_url || undefined,
+      };
+    });
     builder.addCase(fetchUserData.rejected, (state) => {
       state.isLoading = false;
       state.isAuthenticated = false;
@@ -244,5 +191,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { setCredentials, resetAuth } = authSlice.actions;
+export const { resetAuth } = authSlice.actions;
 export default authSlice.reducer;

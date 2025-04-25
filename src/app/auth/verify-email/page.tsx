@@ -35,7 +35,7 @@ export default function VerifyEmailPage() {
 
   const handleComplete = async (value: string) => {
     if (value.length === 6 && email) {
-      await verify({ email, verification_code: value });
+      await verify({ email, verification_code: parseInt(value) });
     }
   };
 
@@ -59,7 +59,7 @@ export default function VerifyEmailPage() {
             Подтверждение email
           </CardTitle>
           <CardDescription className="text-sm text-gray-500">
-            Мы отправили 6-значный код подтверждения на ваш email
+            Мы отправили 6-значный код подтверждения на {email || "ваш email"}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4 p-6">

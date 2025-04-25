@@ -36,7 +36,7 @@ export const useAuth = () => {
   );
 
   const verify = useCallback(
-    async (data: { email: string; verification_code: string }) => {
+    async (data: { email: string; verification_code: number }) => {
       try {
         await dispatch(verifyEmail(data)).unwrap();
         router.push("/auth/login");
