@@ -1,3 +1,4 @@
+// src/features/auth/types.ts
 import { User } from "@/types";
 
 // Request types
@@ -16,6 +17,13 @@ export interface RegisterRequest {
 export interface VerifyEmailRequest {
   email: string;
   verification_code: number;
+}
+
+export interface UpdateUserRequest {
+  name?: string;
+  surname?: string;
+  email?: string;
+  photo?: File | null;
 }
 
 // Response types

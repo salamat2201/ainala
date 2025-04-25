@@ -1,5 +1,6 @@
-import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
-import { AuthState } from "./types";
+// src/features/auth/authSlice.ts
+import { createSlice, createAsyncThunk, PayloadAction } from "@reduxjs/toolkit";
+import { AuthState, UpdateUserRequest } from "./types";
 import * as authService from "./authService";
 import { User, UserRole } from "@/types";
 
@@ -100,6 +101,41 @@ export const fetchUserData = createAsyncThunk(
   }
 );
 
+// Update user profile
+export const updateProfile = createAsyncThunk(
+  "auth/updateProfile",
+  async (userData: UpdateUserRequest, { rejectWithValue }) => {
+    try {
+      return await authService.updateUserProfile(userData);
+    } catch (error: any) {
+      if (error.response && error.response.data) {
+        return rejectWithValue(error.response.data);
+      }
+      return rejectWithValue({ message: "Failed to update profile" });
+    }
+  }
+);
+
+// Delete user photo
+export const deletePhoto = createAsyncThunk(
+  "auth/deletePhoto",
+  async (_, { rejectWithValue }) => {
+    try {
+      return await authService.deleteUserPhoto();
+    } catch (error: any) {
+      if (error.response && error.response.data) {
+        return rejectWithValue(error.response.data);
+      }
+      return rejectWithValue({ message: "Failed to delete photo" });
+    }
+  }
+);
+
+export const updateUser = (user: User) => ({
+  type: "auth/updateUser",
+  payload: user,
+});
+
 const authSlice = createSlice({
   name: "auth",
   initialState,
@@ -109,6 +145,9 @@ const authSlice = createSlice({
       state.token = null;
       state.isAuthenticated = false;
       state.error = null;
+    },
+    updateUser: (state, action: PayloadAction<User>) => {
+      state.user = action.payload;
     },
   },
   extraReducers: (builder) => {
@@ -177,9 +216,10 @@ const authSlice = createSlice({
       state.user = {
         id: action.payload.id || "",
         name: action.payload.name,
+        surname: action.payload.surname,
         email: action.payload.email,
         role: action.payload.status as UserRole,
-        avatar: action.payload.photo_url || undefined,
+        photo_url: action.payload.photo_url,
       };
     });
     builder.addCase(fetchUserData.rejected, (state) => {
@@ -187,6 +227,47 @@ const authSlice = createSlice({
       state.isAuthenticated = false;
       state.user = null;
       state.token = null;
+    });
+
+    // Update user profile
+    builder.addCase(updateProfile.pending, (state) => {
+      state.isLoading = true;
+      state.error = null;
+    });
+    builder.addCase(updateProfile.fulfilled, (state, action) => {
+      state.isLoading = false;
+      if (state.user) {
+        state.user = {
+          ...state.user,
+          name: action.payload.name,
+          surname: action.payload.surname,
+          email: action.payload.email,
+          photo_url: action.payload.photo_url,
+        };
+      }
+    });
+    builder.addCase(updateProfile.rejected, (state, action) => {
+      state.isLoading = false;
+      state.error = action.payload as string;
+    });
+
+    // Delete user photo
+    builder.addCase(deletePhoto.pending, (state) => {
+      state.isLoading = true;
+      state.error = null;
+    });
+    builder.addCase(deletePhoto.fulfilled, (state, action) => {
+      state.isLoading = false;
+      if (state.user) {
+        state.user = {
+          ...state.user,
+          photo_url: null,
+        };
+      }
+    });
+    builder.addCase(deletePhoto.rejected, (state, action) => {
+      state.isLoading = false;
+      state.error = action.payload as string;
     });
   },
 });

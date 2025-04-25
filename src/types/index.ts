@@ -1,12 +1,14 @@
 // src/types/index.ts
-export type UserRole = "user" | "admin" | "executor";
+export type UserRole = "user" | "admin" | "moderator";
 
 export interface User {
   id: string;
   name: string;
+  surname?: string | null;
   email: string;
   role: UserRole;
   avatar?: string;
+  photo_url?: string | null;
 }
 
 export type IssueStatus = "to do" | "progress" | "review" | "done" | "reject";

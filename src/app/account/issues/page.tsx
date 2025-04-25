@@ -88,7 +88,7 @@ interface IssueItem {
 export default function IssuesPage() {
   const { user } = useAppSelector((state) => state.auth);
   const isAdmin = user?.role === "admin";
-  const isExecutor = user?.role === "executor";
+  const isModerator = user?.role === "moderator";
   const isUser = user?.role === "user";
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -136,7 +136,7 @@ export default function IssuesPage() {
         { value: "done", label: "Выполнено" },
         { value: "reject", label: "Отклонено" },
       ];
-    } else if (isExecutor) {
+    } else if (isModerator) {
       return [
         { value: "progress", label: "В работе" },
         { value: "review", label: "На проверке" },
@@ -283,7 +283,7 @@ export default function IssuesPage() {
   const filteredIssues = (status: string) => {
     let result = issues;
 
-    if (isUser && !isAdmin && !isExecutor) {
+    if (isUser && !isAdmin && !isModerator) {
       result = result.filter((issue) => issue.userId === user?.id);
     }
 
@@ -471,19 +471,19 @@ export default function IssuesPage() {
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">
               {isAdmin
                 ? "Управление проблемами"
-                : isExecutor
+                : isModerator
                 ? "Проблемы на исполнении"
                 : "Мои проблемы"}
             </h1>
             <p className="text-gray-500">
               {isAdmin
                 ? "Просмотр и управление всеми проблемами города"
-                : isExecutor
+                : isModerator
                 ? "Список проблем, назначенных вам для решения"
                 : "Список всех созданных вами проблем и их статусы"}
             </p>
           </div>
-          {!isAdmin && !isExecutor && (
+          {!isAdmin && !isModerator && (
             <Link href="/account/add-issue">
               <Button className="w-full sm:w-auto bg-blue-500 text-white hover:bg-blue-600">
                 Добавить проблему
@@ -705,7 +705,7 @@ export default function IssuesPage() {
                             <FaEye className="h-4 w-4" />
                           </Button>
                           {!isAdmin &&
-                            !isExecutor &&
+                            !isModerator &&
                             issue.status === "to do" && (
                               <Link href={`/account/add-issue?id=${issue.id}`}>
                                 <Button
@@ -759,7 +759,7 @@ export default function IssuesPage() {
                             <p className="font-medium">{issue.assignedTo}</p>
                           </div>
                         )}
-                        {(isAdmin || isExecutor) && (
+                        {(isAdmin || isModerator) && (
                           <div>
                             <p className="text-gray-500">Автор:</p>
                             <p className="font-medium">{issue.userName}</p>
@@ -823,7 +823,7 @@ export default function IssuesPage() {
                         </div>
                       )}
 
-                      {isExecutor && (
+                      {isModerator && (
                         <div className="flex gap-2 mt-4">
                           {issue.status === "progress" && (
                             <Button
@@ -852,7 +852,7 @@ export default function IssuesPage() {
                           statusItem.value
                         )}" пока нет проблем`}
                   </p>
-                  {!isAdmin && !isExecutor && (
+                  {!isAdmin && !isModerator && (
                     <Link href="/account/add-issue">
                       <Button className="bg-blue-500 hover:bg-blue-600 text-white">
                         Добавить проблему

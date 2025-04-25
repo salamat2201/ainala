@@ -1,3 +1,4 @@
+// src/features/auth/authService.ts
 import api from "@/lib/api";
 import { setCookie, deleteCookie } from "@/lib/cookies";
 import {
@@ -9,6 +10,7 @@ import {
   VerifyEmailResponse,
   LogoutResponse,
   UserResponse,
+  UpdateUserRequest,
 } from "./types";
 
 // Register a new user
@@ -52,5 +54,36 @@ export const logout = async (): Promise<LogoutResponse> => {
 // Get user profile
 export const getUserProfile = async (): Promise<UserResponse> => {
   const response = await api.get("/user");
+  return response.data;
+};
+
+// Update user profile
+export const updateUserProfile = async (
+  userData: UpdateUserRequest
+): Promise<UserResponse> => {
+  // If there's a photo, we need to use FormData
+  if (userData.photo) {
+    const formData = new FormData();
+    if (userData.name) formData.append("name", userData.name);
+    if (userData.surname) formData.append("surname", userData.surname);
+    if (userData.email) formData.append("email", userData.email);
+    formData.append("photo", userData.photo);
+
+    const response = await api.post("/user", formData, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    });
+    return response.data;
+  } else {
+    // Without photo, we can send JSON
+    const response = await api.post("/user", userData);
+    return response.data;
+  }
+};
+
+// Delete user profile photo
+export const deleteUserPhoto = async (): Promise<UserResponse> => {
+  const response = await api.delete("/user/photo");
   return response.data;
 };
