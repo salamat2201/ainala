@@ -1,16 +1,16 @@
-// ./src/app/account/add-issue/page.tsx
+// src/app/account/add-issue/page.tsx
 "use client";
 
-import { useState, useEffect, useMemo, Suspense } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { 
-  FaHeading, 
-  FaList, 
-  FaFileUpload, 
-  FaMapMarkerAlt, 
-  FaCity, 
-  FaAddressCard 
+import {
+  FaHeading,
+  FaList,
+  FaFileUpload,
+  FaMapMarkerAlt,
+  FaCity,
+  FaAddressCard,
 } from "react-icons/fa";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,21 +38,53 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
+import { useAppDispatch, useAppSelector } from "@/lib/store";
+import {
+  createIssue,
+  fetchProblemResources,
+  resetIssueState,
+} from "@/features/issues/issuesSlice";
 
-// Главный компонент страницы без использования useSearchParams
 export default function AddIssuePage() {
+  const router = useRouter();
+  const dispatch = useAppDispatch();
+  const { resources, isLoadingResources, successMessage } = useAppSelector(
+    (state) => state.issues
+  );
+
+  useEffect(() => {
+    if (!resources && !isLoadingResources) {
+      dispatch(fetchProblemResources());
+    }
+  }, [dispatch, resources, isLoadingResources]);
+
+  useEffect(() => {
+    if (successMessage) {
+      const timer = setTimeout(() => {
+        router.push("/account/issues");
+        dispatch(resetIssueState());
+      }, 1500);
+
+      return () => clearTimeout(timer);
+    }
+  }, [successMessage, router, dispatch]);
+
+  if (isLoadingResources) {
+    return <IssueFormSkeleton />;
+  }
+
   return (
     <div className="bg-gray-50 py-6">
       <div className="container max-w-[1200px] px-[15px] mx-auto space-y-6">
-        <Suspense fallback={<IssueFormSkeleton />}>
-          <IssueForm />
-        </Suspense>
+        <IssueForm />
       </div>
     </div>
   );
 }
 
-// Компонент для отображения во время загрузки
 function IssueFormSkeleton() {
   return (
     <div className="space-y-6">
@@ -68,7 +100,10 @@ function IssueFormSkeleton() {
         <div className="p-4 sm:p-6 pt-0">
           <div className="space-y-6 mt-4">
             {[...Array(5)].map((_, i) => (
-              <div key={i} className="h-10 bg-gray-200 rounded animate-pulse"></div>
+              <div
+                key={i}
+                className="h-10 bg-gray-200 rounded animate-pulse"
+              ></div>
             ))}
           </div>
         </div>
@@ -77,170 +112,85 @@ function IssueFormSkeleton() {
   );
 }
 
-// Отдельный компонент с useSearchParams (оборачивается в Suspense)
-import { useSearchParams } from "next/navigation";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import * as z from "zod";
-import { getCityDistricts } from "@/lib/utils";
-
-// Типизация данных для формы
 const issueSchema = z.object({
   title: z.string().min(5, "Заголовок должен содержать не менее 5 символов"),
-  category: z.string().min(1, "Выберите категорию"),
+  category_id: z.string().min(1, "Выберите категорию"),
   description: z
     .string()
     .min(20, "Описание должно содержать не менее 20 символов"),
-  city: z.string().min(1, "Выберите город"),
-  district: z.string().min(1, "Выберите район"),
+  city_id: z.string().min(1, "Выберите город"),
+  district_id: z.string().min(1, "Выберите район"),
   address: z.string().min(5, "Укажите адрес проблемы"),
 });
 
 type FormData = z.infer<typeof issueSchema>;
 
-// Категории (пример)
-const categories = [
-  { value: "roads", label: "Дороги" },
-  { value: "lighting", label: "Освещение" },
-  { value: "safety", label: "Безопасность" },
-  { value: "cleanliness", label: "Чистота" },
-  { value: "parks", label: "Парки" },
-  { value: "public_transport", label: "Общественный транспорт" },
-  { value: "other", label: "Другое" },
-];
-
-// Тип для массива районов
-interface DistrictOption {
-  value: string;
-  label: string;
-}
-
-// Тип для города
-interface CityOption {
-  value: string;
-  label: string;
-  districts: DistrictOption[];
-}
-
-// Тип для общего объекта с городами/районами
-interface CityDistrictsData {
-  cities: CityOption[];
-}
-
 function IssueForm() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const issueId = searchParams.get("id");
-
+  const dispatch = useAppDispatch();
+  const { resources, isSubmitting, error, successMessage } = useAppSelector(
+    (state) => state.issues
+  );
   const [photos, setPhotos] = useState<File[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [isEdit, setIsEdit] = useState(!!issueId);
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
 
-  // FIX: мемоизируем данные, чтобы при каждом ререндере не возвращался новый объект
-  const cityDistrictsData: CityDistrictsData = useMemo(
-    () => getCityDistricts(),
-    []
-  );
-
-  // Храним доступные районы отдельно
-  const [availableDistricts, setAvailableDistricts] = useState<
-    DistrictOption[]
-  >([]);
-
-  // Инициализируем форму с react-hook-form
   const form = useForm<FormData>({
     resolver: zodResolver(issueSchema),
     defaultValues: {
       title: "",
-      category: "",
+      category_id: "",
       description: "",
-      city: "",
-      district: "",
+      city_id: "",
+      district_id: "",
       address: "",
     },
   });
 
-  // Следим за изменением значения города
-  const selectedCity = form.watch("city");
+  const selectedCity = form.watch("city_id");
 
-  // FIX: Убрали cityDistrictsData.cities из зависимостей, т.к. они теперь неизменны (useMemo)
+  const availableDistricts = useMemo(() => {
+    if (!selectedCity || !resources) return [];
+
+    const city = resources.cities.find(
+      (city) => city.id.toString() === selectedCity
+    );
+    return city ? city.districts : [];
+  }, [selectedCity, resources]);
+
   useEffect(() => {
     if (selectedCity) {
-      const foundCity = cityDistrictsData.cities.find(
-        (city) => city.value === selectedCity
-      );
-      if (foundCity) {
-        setAvailableDistricts(foundCity.districts);
-        // Если мы не в режиме редактирования, сбрасываем выбранный район
-        if (!isEdit) {
-          form.setValue("district", "");
-        }
-      } else {
-        setAvailableDistricts([]);
-      }
-    } else {
-      setAvailableDistricts([]);
+      form.setValue("district_id", "");
     }
-    // Только при смене selectedCity и isEdit
-  }, [selectedCity, isEdit, cityDistrictsData, form]);
+  }, [selectedCity, form]);
 
-  // Если у нас есть issueId, значит мы в режиме редактирования — подгружаем данные
-  useEffect(() => {
-    if (issueId) {
-      setTimeout(() => {
-        form.reset({
-          title: "Яма на дороге",
-          category: "roads",
-          description:
-            "Большая яма на пересечении улиц Ленина и Пушкина. Нужно срочно заделать.",
-          city: "almaty",
-          district: "almaly",
-          address: "Пересечение улиц Ленина и Пушкина",
-        });
-        setIsEdit(true);
-        // Пример заглушки — одна фотография
-        setPreviewUrls([
-          "https://orda.kz/uploads/posts/2024-07/sizes/1440x810/fa7420a0-93ec-4939-a8f7-09033041788f.webp",
-        ]);
-      }, 500);
-    }
-  }, [issueId, form]);
-
-  // Отправка формы
   const onSubmit = async (data: FormData) => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      // Собираем все данные, включая фотографии
-      const submissionData = {
-        ...data,
-        photos,
-      };
-
-      console.log("Submitting issue:", submissionData);
-
-      // Пример "фейкового" ожидания, будто идёт запрос на сервер
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-
-      router.push("/account/issues");
-    } catch {
-      setError("Ошибка при сохранении проблемы");
-    } finally {
-      setLoading(false);
+    if (photos.length === 0) {
+      form.setError("root", {
+        message: "Пожалуйста, загрузите хотя бы одну фотографию проблемы",
+      });
+      return;
     }
+
+    const submissionData = {
+      title: data.title,
+      description: data.description,
+      category_id: parseInt(data.category_id),
+      city_id: parseInt(data.city_id),
+      district_id: parseInt(data.district_id),
+      address: data.address,
+      photos: photos,
+    };
+
+    dispatch(createIssue(submissionData));
   };
 
-  // Обработчики для фотографий
   const handleFileChange = (files: FileList | null) => {
     if (files) {
       const fileArray = Array.from(files);
-      setPhotos(fileArray);
-      // Генерируем ссылки для предварительного просмотра
+      setPhotos((prev) => [...prev, ...fileArray]);
+
       const newPreviewUrls = fileArray.map((file) => URL.createObjectURL(file));
-      setPreviewUrls(newPreviewUrls);
+      setPreviewUrls((prev) => [...prev, ...newPreviewUrls]);
     }
   };
 
@@ -259,12 +209,10 @@ function IssueForm() {
     <>
       <div>
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">
-          {isEdit ? "Редактирование проблемы" : "Добавление проблемы"}
+          Добавление проблемы
         </h1>
         <p className="text-gray-500">
-          {isEdit
-            ? "Отредактируйте информацию о проблеме"
-            : "Заполните форму, чтобы сообщить о городской проблеме"}
+          Заполните форму, чтобы сообщить о городской проблеме
         </p>
       </div>
 
@@ -284,7 +232,6 @@ function IssueForm() {
               onSubmit={form.handleSubmit(onSubmit)}
               className="space-y-6 mt-4"
             >
-              {/* Заголовок */}
               <FormField
                 control={form.control}
                 name="title"
@@ -309,10 +256,9 @@ function IssueForm() {
               />
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Категория */}
                 <FormField
                   control={form.control}
-                  name="category"
+                  name="category_id"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel className="text-sm font-medium">
@@ -328,12 +274,12 @@ function IssueForm() {
                               <SelectValue placeholder="Выберите категорию" />
                             </SelectTrigger>
                             <SelectContent className="z-50 min-w-[8rem] overflow-hidden rounded-md border border-gray-200 bg-white p-1 text-gray-900 shadow-md">
-                              {categories.map((category) => (
+                              {resources?.categories.map((category) => (
                                 <SelectItem
-                                  key={category.value}
-                                  value={category.value}
+                                  key={category.id}
+                                  value={category.id.toString()}
                                 >
-                                  {category.label}
+                                  {category.name}
                                 </SelectItem>
                               ))}
                             </SelectContent>
@@ -346,10 +292,9 @@ function IssueForm() {
                   )}
                 />
 
-                {/* Город */}
                 <FormField
                   control={form.control}
-                  name="city"
+                  name="city_id"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel className="text-sm font-medium">
@@ -365,12 +310,12 @@ function IssueForm() {
                               <SelectValue placeholder="Выберите город" />
                             </SelectTrigger>
                             <SelectContent className="z-50 min-w-[8rem] overflow-hidden rounded-md border border-gray-200 bg-white p-1 text-gray-900 shadow-md">
-                              {cityDistrictsData.cities.map((city) => (
+                              {resources?.cities.map((city) => (
                                 <SelectItem
-                                  key={city.value}
-                                  value={city.value}
+                                  key={city.id}
+                                  value={city.id.toString()}
                                 >
-                                  {city.label}
+                                  {city.name}
                                 </SelectItem>
                               ))}
                             </SelectContent>
@@ -385,10 +330,9 @@ function IssueForm() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Район */}
                 <FormField
                   control={form.control}
-                  name="district"
+                  name="district_id"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel className="text-sm font-medium">
@@ -413,10 +357,10 @@ function IssueForm() {
                             <SelectContent className="z-50 min-w-[8rem] overflow-hidden rounded-md border border-gray-200 bg-white p-1 text-gray-900 shadow-md">
                               {availableDistricts.map((district) => (
                                 <SelectItem
-                                  key={district.value}
-                                  value={district.value}
+                                  key={district.id}
+                                  value={district.id.toString()}
                                 >
-                                  {district.label}
+                                  {district.name}
                                 </SelectItem>
                               ))}
                             </SelectContent>
@@ -429,7 +373,6 @@ function IssueForm() {
                   )}
                 />
 
-                {/* Адрес */}
                 <FormField
                   control={form.control}
                   name="address"
@@ -454,7 +397,6 @@ function IssueForm() {
                 />
               </div>
 
-              {/* Описание проблемы */}
               <FormField
                 control={form.control}
                 name="description"
@@ -476,7 +418,6 @@ function IssueForm() {
                 )}
               />
 
-              {/* Фотографии */}
               <div className="space-y-2">
                 <FormLabel className="text-sm font-medium">
                   Фотографии
@@ -512,7 +453,6 @@ function IssueForm() {
                   </Button>
                 </div>
 
-                {/* Превью фотографий */}
                 {previewUrls.length > 0 && (
                   <div className="mt-4">
                     <p className="text-sm font-medium mb-2">
@@ -540,11 +480,9 @@ function IssueForm() {
                               setPreviewUrls((prev) =>
                                 prev.filter((_, i) => i !== index)
                               );
-                              if (photos.length > 0) {
-                                setPhotos((prev) =>
-                                  prev.filter((_, i) => i !== index)
-                                );
-                              }
+                              setPhotos((prev) =>
+                                prev.filter((_, i) => i !== index)
+                              );
                             }}
                           >
                             ×
@@ -561,33 +499,56 @@ function IssueForm() {
                 </FormDescription>
               </div>
 
-              {/* Сообщение об ошибке */}
-              {error && (
+              {(error || form.formState.errors.root) && (
                 <div className="p-3 bg-red-50 text-sm font-medium text-red-500 rounded-md">
-                  {error}
+                  {error || form.formState.errors.root?.message}
                 </div>
               )}
 
-              {/* Кнопки отправки/отмены */}
+              {successMessage && (
+                <div className="p-3 bg-green-50 text-sm font-medium text-green-600 rounded-md">
+                  {successMessage}
+                </div>
+              )}
+
               <div className="flex flex-col sm:flex-row justify-end gap-2">
                 <Button
                   type="button"
                   variant="outline"
                   className="border border-gray-200 bg-white hover:bg-gray-100"
                   onClick={() => router.back()}
+                  disabled={isSubmitting}
                 >
                   Отмена
                 </Button>
                 <Button
                   type="submit"
-                  disabled={loading}
-                  className="bg-blue-500 text-white hover:bg-blue-600"
+                  disabled={isSubmitting}
+                  className="bg-blue-500 text-white hover:bg-blue-600 flex items-center gap-2"
                 >
-                  {loading
-                    ? "Сохранение..."
-                    : isEdit
-                    ? "Сохранить изменения"
-                    : "Добавить проблему"}
+                  {isSubmitting && (
+                    <svg
+                      className="animate-spin -ml-1 mr-2 h-4 w-4 text-white"
+                      xmlns="http://www.w3.org/2000/svg"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                    >
+                      <circle
+                        className="opacity-25"
+                        cx="12"
+                        cy="12"
+                        r="10"
+                        stroke="currentColor"
+                        strokeWidth="4"
+                      ></circle>
+                      <path
+                        className="opacity-75"
+                        fill="currentColor"
+                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                      ></path>
+                    </svg>
+                  )}
+                  {isSubmitting ? "Добавление..." : "Добавить проблему"}
                 </Button>
               </div>
             </form>

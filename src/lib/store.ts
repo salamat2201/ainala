@@ -1,3 +1,4 @@
+// src/lib/store.ts
 import { configureStore } from "@reduxjs/toolkit";
 import { setupListeners } from "@reduxjs/toolkit/query";
 import { TypedUseSelectorHook, useDispatch, useSelector } from "react-redux";
@@ -12,7 +13,13 @@ export const store = configureStore({
     [api.reducerPath]: api.reducer,
   },
   middleware: (getDefaultMiddleware) =>
-    getDefaultMiddleware().concat(api.middleware),
+    getDefaultMiddleware({
+      serializableCheck: {
+        ignoredActions: ["issues/createIssue/pending"],
+        ignoredActionPaths: ["meta.arg.photos"],
+        ignoredPaths: ["issues.currentData"],
+      },
+    }).concat(api.middleware),
 });
 
 setupListeners(store.dispatch);

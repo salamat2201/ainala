@@ -1,95 +1,101 @@
-import { createSlice, PayloadAction } from "@reduxjs/toolkit";
-import { Issue } from "@/types";
-
-interface IssuesState {
-  issues: Issue[];
-  filteredIssues: Issue[];
-  selectedIssue: Issue | null;
-  filterStatus: string | null;
-  filterCategory: string | null;
-  searchQuery: string;
-}
+// src/features/issues/issuesSlice.ts
+import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
+import * as issuesService from "./issuesService";
+import { CreateIssueRequest, IssuesState } from "./types";
 
 const initialState: IssuesState = {
-  issues: [],
-  filteredIssues: [],
-  selectedIssue: null,
-  filterStatus: null,
-  filterCategory: null,
-  searchQuery: "",
+  resources: null,
+  isLoadingResources: false,
+  isSubmitting: false,
+  error: null,
+  successMessage: null,
 };
 
-export const issuesSlice = createSlice({
+// Fetch resources (categories, cities, districts)
+export const fetchProblemResources = createAsyncThunk(
+  "issues/fetchResources",
+  async (_, { rejectWithValue }) => {
+    try {
+      return await issuesService.getProblemResources();
+    } catch (error: unknown) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "response" in error &&
+        error.response &&
+        typeof error.response === "object" &&
+        "data" in error.response
+      ) {
+        return rejectWithValue(error.response.data);
+      }
+      return rejectWithValue({ message: "Failed to fetch resources" });
+    }
+  }
+);
+
+// Create new issue
+export const createIssue = createAsyncThunk(
+  "issues/createIssue",
+  async (issueData: CreateIssueRequest, { rejectWithValue }) => {
+    try {
+      return await issuesService.createIssue(issueData);
+    } catch (error: unknown) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "response" in error &&
+        error.response &&
+        typeof error.response === "object" &&
+        "data" in error.response
+      ) {
+        return rejectWithValue(error.response.data);
+      }
+      return rejectWithValue({ message: "Failed to create issue" });
+    }
+  }
+);
+
+const issuesSlice = createSlice({
   name: "issues",
   initialState,
   reducers: {
-    setIssues: (state, action: PayloadAction<Issue[]>) => {
-      state.issues = action.payload;
-      state.filteredIssues = action.payload;
+    resetIssueState: (state) => {
+      state.isSubmitting = false;
+      state.error = null;
+      state.successMessage = null;
     },
-    setSelectedIssue: (state, action: PayloadAction<Issue | null>) => {
-      state.selectedIssue = action.payload;
-    },
-    setFilterStatus: (state, action: PayloadAction<string | null>) => {
-      state.filterStatus = action.payload;
-      state.filteredIssues = state.issues.filter((issue) => {
-        const statusMatch =
-          !state.filterStatus || issue.status === state.filterStatus;
-        const categoryMatch =
-          !state.filterCategory || issue.category === state.filterCategory;
-        const searchMatch =
-          !state.searchQuery ||
-          issue.title.toLowerCase().includes(state.searchQuery.toLowerCase()) ||
-          issue.description
-            .toLowerCase()
-            .includes(state.searchQuery.toLowerCase());
+  },
+  extraReducers: (builder) => {
+    // Fetch resources
+    builder.addCase(fetchProblemResources.pending, (state) => {
+      state.isLoadingResources = true;
+      state.error = null;
+    });
+    builder.addCase(fetchProblemResources.fulfilled, (state, action) => {
+      state.isLoadingResources = false;
+      state.resources = action.payload;
+    });
+    builder.addCase(fetchProblemResources.rejected, (state, action) => {
+      state.isLoadingResources = false;
+      state.error = action.payload as string;
+    });
 
-        return statusMatch && categoryMatch && searchMatch;
-      });
-    },
-    setFilterCategory: (state, action: PayloadAction<string | null>) => {
-      state.filterCategory = action.payload;
-      state.filteredIssues = state.issues.filter((issue) => {
-        const statusMatch =
-          !state.filterStatus || issue.status === state.filterStatus;
-        const categoryMatch =
-          !state.filterCategory || issue.category === state.filterCategory;
-        const searchMatch =
-          !state.searchQuery ||
-          issue.title.toLowerCase().includes(state.searchQuery.toLowerCase()) ||
-          issue.description
-            .toLowerCase()
-            .includes(state.searchQuery.toLowerCase());
-
-        return statusMatch && categoryMatch && searchMatch;
-      });
-    },
-    setSearchQuery: (state, action: PayloadAction<string>) => {
-      state.searchQuery = action.payload;
-      state.filteredIssues = state.issues.filter((issue) => {
-        const statusMatch =
-          !state.filterStatus || issue.status === state.filterStatus;
-        const categoryMatch =
-          !state.filterCategory || issue.category === state.filterCategory;
-        const searchMatch =
-          !state.searchQuery ||
-          issue.title.toLowerCase().includes(state.searchQuery.toLowerCase()) ||
-          issue.description
-            .toLowerCase()
-            .includes(state.searchQuery.toLowerCase());
-
-        return statusMatch && categoryMatch && searchMatch;
-      });
-    },
+    // Create issue
+    builder.addCase(createIssue.pending, (state) => {
+      state.isSubmitting = true;
+      state.error = null;
+      state.successMessage = null;
+    });
+    builder.addCase(createIssue.fulfilled, (state, action) => {
+      state.isSubmitting = false;
+      state.successMessage = action.payload.message;
+    });
+    builder.addCase(createIssue.rejected, (state, action) => {
+      state.isSubmitting = false;
+      state.error = action.payload as string;
+    });
   },
 });
 
-export const {
-  setIssues,
-  setSelectedIssue,
-  setFilterStatus,
-  setFilterCategory,
-  setSearchQuery,
-} = issuesSlice.actions;
-
+export const { resetIssueState } = issuesSlice.actions;
 export default issuesSlice.reducer;

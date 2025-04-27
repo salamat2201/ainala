@@ -28,7 +28,7 @@ export const useAuth = () => {
         await dispatch(registerUser(userData)).unwrap();
         router.push("/auth/verify-email");
         return true;
-      } catch (error) {
+      } catch  {
         return false;
       }
     },
@@ -41,7 +41,7 @@ export const useAuth = () => {
         await dispatch(verifyEmail(data)).unwrap();
         router.push("/auth/login");
         return true;
-      } catch (error) {
+      } catch  {
         return false;
       }
     },
@@ -54,7 +54,7 @@ export const useAuth = () => {
         await dispatch(loginUser(credentials)).unwrap();
         router.push("/account");
         return true;
-      } catch (error) {
+      } catch  {
         return false;
       }
     },
@@ -66,7 +66,7 @@ export const useAuth = () => {
       await dispatch(logoutUser()).unwrap();
       router.push("/auth/login");
       return true;
-    } catch (error) {
+    } catch  {
       return false;
     }
   }, [dispatch, router]);

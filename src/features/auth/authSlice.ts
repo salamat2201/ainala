@@ -26,8 +26,15 @@ export const registerUser = createAsyncThunk(
   ) => {
     try {
       return await authService.register(userData);
-    } catch (error: any) {
-      if (error.response && error.response.data) {
+    } catch (error: unknown) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "response" in error &&
+        error.response &&
+        typeof error.response === "object" &&
+        "data" in error.response
+      ) {
         return rejectWithValue(error.response.data);
       }
       return rejectWithValue({ message: "Registration failed" });
@@ -44,8 +51,15 @@ export const verifyEmail = createAsyncThunk(
   ) => {
     try {
       return await authService.verifyEmail(data);
-    } catch (error: any) {
-      if (error.response && error.response.data) {
+    } catch (error: unknown) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "response" in error &&
+        error.response &&
+        typeof error.response === "object" &&
+        "data" in error.response
+      ) {
         return rejectWithValue(error.response.data);
       }
       return rejectWithValue({ message: "Verification failed" });
@@ -62,8 +76,15 @@ export const loginUser = createAsyncThunk(
   ) => {
     try {
       return await authService.login(credentials);
-    } catch (error: any) {
-      if (error.response && error.response.data) {
+    } catch (error: unknown) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "response" in error &&
+        error.response &&
+        typeof error.response === "object" &&
+        "data" in error.response
+      ) {
         return rejectWithValue(error.response.data);
       }
       return rejectWithValue({ message: "Login failed" });
@@ -77,8 +98,15 @@ export const logoutUser = createAsyncThunk(
   async (_, { rejectWithValue }) => {
     try {
       return await authService.logout();
-    } catch (error: any) {
-      if (error.response && error.response.data) {
+    } catch (error: unknown) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "response" in error &&
+        error.response &&
+        typeof error.response === "object" &&
+        "data" in error.response
+      ) {
         return rejectWithValue(error.response.data);
       }
       return rejectWithValue({ message: "Logout failed" });
@@ -92,8 +120,15 @@ export const fetchUserData = createAsyncThunk(
   async (_, { rejectWithValue }) => {
     try {
       return await authService.getUserProfile();
-    } catch (error: any) {
-      if (error.response && error.response.data) {
+    } catch (error: unknown) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "response" in error &&
+        error.response &&
+        typeof error.response === "object" &&
+        "data" in error.response
+      ) {
         return rejectWithValue(error.response.data);
       }
       return rejectWithValue({ message: "Failed to fetch user data" });
@@ -107,8 +142,15 @@ export const updateProfile = createAsyncThunk(
   async (userData: UpdateUserRequest, { rejectWithValue }) => {
     try {
       return await authService.updateUserProfile(userData);
-    } catch (error: any) {
-      if (error.response && error.response.data) {
+    } catch (error: unknown) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "response" in error &&
+        error.response &&
+        typeof error.response === "object" &&
+        "data" in error.response
+      ) {
         return rejectWithValue(error.response.data);
       }
       return rejectWithValue({ message: "Failed to update profile" });
@@ -122,8 +164,15 @@ export const deletePhoto = createAsyncThunk(
   async (_, { rejectWithValue }) => {
     try {
       return await authService.deleteUserPhoto();
-    } catch (error: any) {
-      if (error.response && error.response.data) {
+    } catch (error: unknown) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "response" in error &&
+        error.response &&
+        typeof error.response === "object" &&
+        "data" in error.response
+      ) {
         return rejectWithValue(error.response.data);
       }
       return rejectWithValue({ message: "Failed to delete photo" });
@@ -256,7 +305,7 @@ const authSlice = createSlice({
       state.isLoading = true;
       state.error = null;
     });
-    builder.addCase(deletePhoto.fulfilled, (state, action) => {
+    builder.addCase(deletePhoto.fulfilled, (state) => {
       state.isLoading = false;
       if (state.user) {
         state.user = {

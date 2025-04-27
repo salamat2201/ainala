@@ -1,3 +1,4 @@
+// src/app/account/layout.tsx
 "use client";
 
 import { useEffect } from "react";
@@ -15,7 +16,7 @@ export default function AccountLayout({
   const { isAuthenticated } = useAppSelector((state) => state.auth);
   const router = useRouter();
   const isMobile = useMediaQuery("(max-width: 768px)");
-  const { user } = useAuth();
+  useAuth(); // Keeping the hook call without destructuring the unused 'user'
 
   useEffect(() => {
     if (!isAuthenticated) {

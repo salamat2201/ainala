@@ -108,7 +108,7 @@ export default function ProfilePage() {
 
   // Watch for form changes
   useEffect(() => {
-    const subscription = profileForm.watch((value, { name, type }) => {
+    const subscription = profileForm.watch((value, { type }) => {
       if (type === "change") {
         const formValues = profileForm.getValues();
         if (
@@ -142,7 +142,7 @@ export default function ProfilePage() {
 
       setSuccess("Профиль успешно обновлен");
       setFormChanged(false);
-    } catch (error: any) {
+    } catch (error: unknown) {
       setError(
         typeof error === "string" ? error : "Ошибка при обновлении профиля"
       );
@@ -151,7 +151,7 @@ export default function ProfilePage() {
     }
   };
 
-  const onPasswordSubmit = async (data: PasswordFormData) => {
+  const onPasswordSubmit = async () => {
     setLoadingPassword(true);
     setError(null);
     setSuccess(null);
@@ -167,7 +167,7 @@ export default function ProfilePage() {
       });
 
       setSuccess("Пароль успешно изменен");
-    } catch (error) {
+    } catch {
       setError("Ошибка при изменении пароля");
     } finally {
       setLoadingPassword(false);
@@ -203,7 +203,7 @@ export default function ProfilePage() {
 
       setSuccess("Фотография успешно обновлена");
       setSelectedPhoto(null);
-    } catch (error: any) {
+    } catch (error: unknown) {
       setError(
         typeof error === "string" ? error : "Ошибка при загрузке фотографии"
       );
@@ -223,7 +223,7 @@ export default function ProfilePage() {
       await dispatch(deletePhoto()).unwrap();
       setSuccess("Фотография успешно удалена");
       setPhotoPreview(null);
-    } catch (error: any) {
+    } catch (error: unknown) {
       setError(
         typeof error === "string" ? error : "Ошибка при удалении фотографии"
       );
@@ -410,6 +410,7 @@ export default function ProfilePage() {
                                 <Input
                                   placeholder="email@example.com"
                                   {...field}
+                                  disabled={true}
                                   className="!pl-10 h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm"
                                 />
                               </FormControl>
