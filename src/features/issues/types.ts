@@ -101,8 +101,10 @@ export interface UserIssuesResponse {
 export interface IssuesState {
   resources: ProblemResources | null;
   userIssues: UserIssuesResponse | null;
+  currentIssue: any | null;
   isLoadingResources: boolean;
   isLoadingIssues: boolean;
+  isLoadingIssue: boolean;
   isSubmitting: boolean;
   error: string | null;
   successMessage: string | null;

@@ -64,7 +64,7 @@ import {
 } from "@/components/ui/popover";
 import { format } from "date-fns";
 import { ru } from "date-fns/locale";
-import { fetchUserIssues } from "@/features/issues/issuesSlice";
+import { fetchUserIssues, deleteIssue } from "@/features/issues/issuesSlice";
 
 interface IssueItem {
   id: string;
@@ -89,9 +89,8 @@ interface IssueItem {
 export default function IssuesPage() {
   const dispatch = useAppDispatch();
   const { user } = useAppSelector((state) => state.auth);
-  const { userIssues, isLoadingIssues } = useAppSelector(
-    (state) => state.issues
-  );
+  const { userIssues, isLoadingIssues, isSubmitting, successMessage } =
+    useAppSelector((state) => state.issues);
 
   const isAdmin = user?.role === "admin";
   const isModerator = user?.role === "moderator";
@@ -132,6 +131,13 @@ export default function IssuesPage() {
   useEffect(() => {
     dispatch(fetchUserIssues());
   }, [dispatch]);
+
+  useEffect(() => {
+    if (successMessage && isSubmitting === false) {
+      // Refresh user issues after successful deletion
+      dispatch(fetchUserIssues());
+    }
+  }, [successMessage, isSubmitting, dispatch]);
 
   const getStatusesForRole = () => {
     if (isAdmin) {
@@ -313,6 +319,13 @@ export default function IssuesPage() {
       comment: adminComment,
     });
     setCompleteAdminModalOpen(false);
+  };
+
+  const handleDeleteIssue = () => {
+    if (issueToDelete) {
+      dispatch(deleteIssue(issueToDelete.id));
+      setDeleteModalOpen(false);
+    }
   };
 
   const handleResultPhotoChange = (files: FileList | null) => {
@@ -769,7 +782,7 @@ export default function IssuesPage() {
                                   </Button>
                                 </Link>
                               )}
-                            {isAdmin && (
+                            {!isAdmin && !isModerator && (
                               <Button
                                 size="icon"
                                 variant="ghost"
@@ -1401,12 +1414,10 @@ export default function IssuesPage() {
             <AlertDialogCancel>Отмена</AlertDialogCancel>
             <AlertDialogAction
               className="bg-red-500 text-white hover:bg-red-600"
-              onClick={() => {
-                console.log("Удаление проблемы:", issueToDelete?.id);
-                setDeleteModalOpen(false);
-              }}
+              onClick={handleDeleteIssue}
+              disabled={isSubmitting}
             >
-              Удалить
+              {isSubmitting ? "Удаление..." : "Удалить"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -1,8 +1,7 @@
-// src/app/account/add-issue/page.tsx
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import {
   FaHeading,
@@ -46,19 +45,37 @@ import {
   createIssue,
   fetchProblemResources,
   resetIssueState,
+  getIssueById,
+  updateIssue,
 } from "@/features/issues/issuesSlice";
 
 export default function AddIssuePage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const issueId = searchParams.get("id");
   const dispatch = useAppDispatch();
-  const { resources, isLoadingResources, successMessage, isSubmitting } =
-    useAppSelector((state) => state.issues);
+  const {
+    resources,
+    isLoadingResources,
+    successMessage,
+    isSubmitting,
+    currentIssue,
+    isLoadingIssue,
+  } = useAppSelector((state) => state.issues);
+
+  const isEditMode = !!issueId;
 
   useEffect(() => {
     if (!resources && !isLoadingResources) {
       dispatch(fetchProblemResources());
     }
   }, [dispatch, resources, isLoadingResources]);
+
+  useEffect(() => {
+    if (issueId) {
+      dispatch(getIssueById(issueId));
+    }
+  }, [issueId, dispatch]);
 
   useEffect(() => {
     if (successMessage && !isSubmitting) {
@@ -70,14 +87,14 @@ export default function AddIssuePage() {
     }
   }, [successMessage, isSubmitting, router, dispatch]);
 
-  if (isLoadingResources) {
+  if (isLoadingResources || (isEditMode && isLoadingIssue)) {
     return <IssueFormSkeleton />;
   }
 
   return (
     <div className="bg-gray-50 py-6">
       <div className="container max-w-[1200px] px-[15px] mx-auto space-y-6">
-        <IssueForm />
+        <IssueForm isEditMode={isEditMode} issueId={issueId} />
       </div>
     </div>
   );
@@ -123,12 +140,17 @@ const issueSchema = z.object({
 
 type FormData = z.infer<typeof issueSchema>;
 
-function IssueForm() {
+function IssueForm({
+  isEditMode,
+  issueId,
+}: {
+  isEditMode: boolean;
+  issueId: string | null;
+}) {
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const { resources, isSubmitting, error, successMessage } = useAppSelector(
-    (state) => state.issues
-  );
+  const { resources, isSubmitting, error, successMessage, currentIssue } =
+    useAppSelector((state) => state.issues);
   const [photos, setPhotos] = useState<File[]>([]);
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
 
@@ -143,6 +165,25 @@ function IssueForm() {
       address: "",
     },
   });
+
+  // Populate form with issue data when in edit mode
+  useEffect(() => {
+    if (isEditMode && currentIssue && currentIssue.problem) {
+      form.reset({
+        title: currentIssue.problem.title || "",
+        category_id: currentIssue.problem.category_id?.toString() || "",
+        description: currentIssue.problem.description || "",
+        city_id: currentIssue.problem.city_id?.toString() || "",
+        district_id: currentIssue.problem.district_id?.toString() || "",
+        address: currentIssue.problem.address || "",
+      });
+
+      // Set photo previews if they exist
+      if (currentIssue.photos && currentIssue.photos.length > 0) {
+        setPreviewUrls(currentIssue.photos);
+      }
+    }
+  }, [currentIssue, form, isEditMode]);
 
   const selectedCity = form.watch("city_id");
 
@@ -168,7 +209,7 @@ function IssueForm() {
   }, [successMessage, router]);
 
   const onSubmit = async (data: FormData) => {
-    if (photos.length === 0) {
+    if (photos.length === 0 && !isEditMode) {
       form.setError("root", {
         message: "Пожалуйста, загрузите хотя бы одну фотографию проблемы",
       });
@@ -186,11 +227,17 @@ function IssueForm() {
     };
 
     try {
-      await dispatch(createIssue(submissionData)).unwrap();
-      console.log("Issue created successfully, navigating...");
+      if (isEditMode && issueId) {
+        await dispatch(
+          updateIssue({ id: issueId, data: submissionData })
+        ).unwrap();
+      } else {
+        await dispatch(createIssue(submissionData)).unwrap();
+      }
+      console.log("Issue operation successful, navigating...");
       router.push("/account/issues");
     } catch (err: unknown) {
-      console.error("Error creating issue:", err);
+      console.error("Error with issue operation:", err);
 
       // Type assertion to avoid TypeScript errors
       const errorObj = err as { message?: string };
@@ -198,7 +245,7 @@ function IssueForm() {
         message:
           errorObj && errorObj.message
             ? String(errorObj.message)
-            : "Error creating issue. Please try again.",
+            : "Error performing operation. Please try again.",
       });
     }
   };
@@ -236,10 +283,12 @@ function IssueForm() {
     <>
       <div>
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">
-          Добавление проблемы
+          {isEditMode ? "Редактирование проблемы" : "Добавление проблемы"}
         </h1>
         <p className="text-gray-500">
-          Заполните форму, чтобы сообщить о городской проблеме
+          {isEditMode
+            ? "Обновите информацию о проблеме"
+            : "Заполните форму, чтобы сообщить о городской проблеме"}
         </p>
       </div>
 
@@ -577,7 +626,13 @@ function IssueForm() {
                       ></path>
                     </svg>
                   )}
-                  {isSubmitting ? "Добавление..." : "Добавить проблему"}
+                  {isSubmitting
+                    ? isEditMode
+                      ? "Сохранение..."
+                      : "Добавление..."
+                    : isEditMode
+                    ? "Сохранить изменения"
+                    : "Добавить проблему"}
                 </Button>
               </div>
             </form>

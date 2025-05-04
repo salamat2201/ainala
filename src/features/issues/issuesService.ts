@@ -44,3 +44,53 @@ export const createIssue = async (
 
   return response.data;
 };
+
+// Delete issue
+export const deleteIssue = async (
+  issueId: string
+): Promise<{ message: string }> => {
+  const response = await api.delete(`/problems/${issueId}`);
+  return response.data;
+};
+
+// Get issue by ID
+export const getIssueById = async (issueId: string): Promise<any> => {
+  const response = await api.get(`/problems/${issueId}`);
+  return response.data;
+};
+
+// Update issue
+export const updateIssue = async (issueData: {
+  id: string;
+  data: Partial<CreateIssueRequest>;
+}): Promise<any> => {
+  const { id, data } = issueData;
+
+  // We need to use FormData to upload files
+  const formData = new FormData();
+
+  // Append text fields if they exist
+  if (data.title) formData.append("title", data.title);
+  if (data.description) formData.append("description", data.description);
+  if (data.category_id)
+    formData.append("category_id", data.category_id.toString());
+  if (data.city_id) formData.append("city_id", data.city_id.toString());
+  if (data.district_id)
+    formData.append("district_id", data.district_id.toString());
+  if (data.address) formData.append("address", data.address);
+
+  // Append photos if they exist
+  if (data.photos && data.photos.length > 0) {
+    data.photos.forEach((photo) => {
+      formData.append("photos[]", photo);
+    });
+  }
+
+  const response = await api.post(`/problems/${id}`, formData, {
+    headers: {
+      "Content-Type": "multipart/form-data",
+    },
+  });
+
+  return response.data;
+};
