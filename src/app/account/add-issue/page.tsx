@@ -51,7 +51,7 @@ import {
 export default function AddIssuePage() {
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const { resources, isLoadingResources, successMessage } = useAppSelector(
+  const { resources, isLoadingResources, successMessage, isSubmitting } = useAppSelector(
     (state) => state.issues
   );
 
@@ -62,15 +62,15 @@ export default function AddIssuePage() {
   }, [dispatch, resources, isLoadingResources]);
 
   useEffect(() => {
-    if (successMessage) {
-      const timer = setTimeout(() => {
+    if (successMessage && !isSubmitting) {
+      // Important: Only redirect when not submitting and we have success message
+      console.log("Redirecting to issues page...");
+      setTimeout(() => {
         router.push("/account/issues");
         dispatch(resetIssueState());
-      }, 1500);
-
-      return () => clearTimeout(timer);
+      }, 500); // Small delay to ensure state is stable
     }
-  }, [successMessage, router, dispatch]);
+  }, [successMessage, isSubmitting, router, dispatch]);
 
   if (isLoadingResources) {
     return <IssueFormSkeleton />;
@@ -163,6 +163,14 @@ function IssueForm() {
     }
   }, [selectedCity, form]);
 
+  // Local success detection for form submission
+  useEffect(() => {
+    if (successMessage) {
+      console.log("Success message detected in form:", successMessage);
+      // We can also use this to handle redirect at the form level if needed
+    }
+  }, [successMessage, router]);
+
   const onSubmit = async (data: FormData) => {
     if (photos.length === 0) {
       form.setError("root", {
@@ -181,7 +189,14 @@ function IssueForm() {
       photos: photos,
     };
 
-    dispatch(createIssue(submissionData));
+    try {
+      await dispatch(createIssue(submissionData)).unwrap();
+      // Direct navigation after successful dispatch
+      console.log("Issue created successfully, navigating...");
+      router.push("/account/issues");
+    } catch (err) {
+      console.error("Error creating issue:", err);
+    }
   };
 
   const handleFileChange = (files: FileList | null) => {

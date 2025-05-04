@@ -1,4 +1,3 @@
-// src/app/account/issues/page.tsx
 "use client";
 
 import { useState, useEffect } from "react";
@@ -16,6 +15,8 @@ import {
   FaPaperclip,
   FaCalendarAlt,
   FaMapMarkerAlt,
+  FaChevronLeft,
+  FaChevronRight,
 } from "react-icons/fa";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,7 +27,6 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-  CardFooter,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useAppSelector, useAppDispatch } from "@/lib/store";
@@ -95,7 +95,6 @@ export default function IssuesPage() {
 
   const isAdmin = user?.role === "admin";
   const isModerator = user?.role === "moderator";
-  const isUser = user?.role === "user";
 
   const [searchQuery, setSearchQuery] = useState("");
   const [isAcceptModalOpen, setIsAcceptModalOpen] = useState(false);
@@ -134,6 +133,9 @@ export default function IssuesPage() {
     dispatch(fetchUserIssues());
   }, [dispatch]);
 
+  // При смене статуса сбрасываем текущую страницу
+  
+
   const getStatusesForRole = () => {
     if (isAdmin) {
       return [
@@ -164,18 +166,9 @@ export default function IssuesPage() {
   const statuses = getStatusesForRole();
   const defaultStatus = statuses[0].value;
   const [activeStatus, setActiveStatus] = useState(defaultStatus);
-
-  const mapApiStatusToUi = (apiStatus: string): string => {
-    const statusMap: Record<string, string> = {
-      pending: "to do",
-      in_progress: "progress",
-      in_review: "review",
-      done: "done",
-      declined: "reject",
-    };
-    return statusMap[apiStatus] || apiStatus;
-  };
-
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [activeStatus, searchQuery, dateFilter]);
   // Fallback to our static data if API data isn't available yet
   const [issues] = useState([
     {
@@ -198,20 +191,17 @@ export default function IssuesPage() {
     },
   ]);
 
-  const [likedIssues, setLikedIssues] = useState<Record<string, boolean>>({});
-  const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
-
   const filteredIssues = (status: string) => {
     if (userIssues && userIssues.data && userIssues.data.length > 0) {
       const statusMap: Record<string, string> = {
-        "pending": "to do",
-        "in_progress": "progress",
-        "in_review": "review",
-        "done": "done",
-        "declined": "reject"
+        pending: "to do",
+        in_progress: "progress",
+        in_review: "review",
+        done: "done",
+        declined: "reject",
       };
-      
-      let result = userIssues.data.map(issue => ({
+
+      let result = userIssues.data.map((issue) => ({
         id: issue.problem_id.toString(),
         title: issue.title,
         description: issue.description,
@@ -229,11 +219,11 @@ export default function IssuesPage() {
         importance: "medium", // Default value
         assignedTo: undefined,
         deadline: undefined,
-        adminComment: undefined
+        adminComment: undefined,
       }));
-      
-      result = result.filter(issue => issue.status === status);
-      
+
+      result = result.filter((issue) => issue.status === status);
+
       if (searchQuery) {
         result = result.filter(
           (issue) =>
@@ -241,7 +231,7 @@ export default function IssuesPage() {
             issue.description.toLowerCase().includes(searchQuery.toLowerCase())
         );
       }
-      
+
       if (dateFilter) {
         result = result.filter((issue) => {
           const issueDate = new Date(issue.createdAt);
@@ -252,12 +242,15 @@ export default function IssuesPage() {
           );
         });
       }
-      
+
       return result;
     }
-    
+
     return [];
   };
+
+  const itemsPerPage = 5;
+  const [currentPage, setCurrentPage] = useState(1);
 
   const paginatedIssues = (status: string) => {
     const filtered = filteredIssues(status);
@@ -265,11 +258,12 @@ export default function IssuesPage() {
     return filtered.slice(startIndex, startIndex + itemsPerPage);
   };
 
-  const itemsPerPage = 5;
-  const [currentPage, setCurrentPage] = useState(1);
-
-  const totalPages = (status: string) => {
+  const getTotalPages = (status: string) => {
     return Math.ceil(filteredIssues(status).length / itemsPerPage);
+  };
+
+  const handlePageChange = (newPage: number) => {
+    setCurrentPage(newPage);
   };
 
   const handleAcceptIssue = (issue: IssueItem) => {
@@ -422,6 +416,92 @@ export default function IssuesPage() {
     }
 
     return days;
+  };
+
+  // Компонент пагинации
+  const Pagination = ({
+    totalPages,
+    currentPage,
+    onPageChange,
+  }: {
+    totalPages: number;
+    currentPage: number;
+    onPageChange: (page: number) => void;
+  }) => {
+    if (totalPages <= 1) return null;
+
+    const generatePageNumbers = () => {
+      let pages = [];
+      const maxVisiblePages = 5;
+      const halfVisible = Math.floor(maxVisiblePages / 2);
+
+      let startPage = Math.max(1, currentPage - halfVisible);
+      let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
+
+      if (endPage - startPage + 1 < maxVisiblePages) {
+        startPage = Math.max(1, endPage - maxVisiblePages + 1);
+      }
+
+      if (startPage > 1) {
+        pages.push(1);
+        if (startPage > 2) pages.push("...");
+      }
+
+      for (let i = startPage; i <= endPage; i++) {
+        pages.push(i);
+      }
+
+      if (endPage < totalPages) {
+        if (endPage < totalPages - 1) pages.push("...");
+        pages.push(totalPages);
+      }
+
+      return pages;
+    };
+
+    return (
+      <div className="flex items-center justify-center space-x-2 mt-6">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => onPageChange(currentPage - 1)}
+          disabled={currentPage === 1}
+          className="h-8 w-8 p-0"
+        >
+          <FaChevronLeft className="h-3 w-3" />
+        </Button>
+
+        {generatePageNumbers().map((page, index) =>
+          typeof page === "number" ? (
+            <Button
+              key={index}
+              variant={currentPage === page ? "default" : "outline"}
+              size="sm"
+              onClick={() => onPageChange(page)}
+              className={`h-8 w-8 p-0 ${
+                currentPage === page ? "bg-blue-500 text-white" : ""
+              }`}
+            >
+              {page}
+            </Button>
+          ) : (
+            <span key={index} className="px-1">
+              ...
+            </span>
+          )
+        )}
+
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => onPageChange(currentPage + 1)}
+          disabled={currentPage === totalPages}
+          className="h-8 w-8 p-0"
+        >
+          <FaChevronRight className="h-3 w-3" />
+        </Button>
+      </div>
+    );
   };
 
   if (isLoadingIssues) {
@@ -606,213 +686,226 @@ export default function IssuesPage() {
               className="space-y-4"
             >
               {paginatedIssues(statusItem.value).length > 0 ? (
-                paginatedIssues(statusItem.value).map((issue) => (
-                  <Card
-                    key={issue.id}
-                    className="border border-gray-200 rounded-lg bg-white shadow-sm hover:shadow-md transition-shadow"
-                  >
-                    <CardHeader className="p-4 bg-gradient-to-r from-blue-50 to-white">
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <CardTitle className="text-xl font-bold text-gray-900">
-                            {issue.title}
-                          </CardTitle>
-                          <div className="flex flex-wrap gap-2 mt-2">
-                            <Badge
-                              variant="outline"
-                              className="border rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                            >
-                              {getCategoryName(issue.category)}
-                            </Badge>
-                            <Badge
-                              className={`${getStatusBadgeClass(
-                                issue.status
-                              )} rounded-full px-2.5 py-0.5 text-xs font-semibold`}
-                            >
-                              {getStatusName(issue.status)}
-                            </Badge>
-                            {issue.importance && (
+                <>
+                  {paginatedIssues(statusItem.value).map((issue) => (
+                    <Card
+                      key={issue.id}
+                      className="border border-gray-200 rounded-lg bg-white shadow-sm hover:shadow-md transition-shadow"
+                    >
+                      <CardHeader className="p-4 bg-gradient-to-r from-blue-50 to-white">
+                        <div className="flex items-start justify-between">
+                          <div>
+                            <CardTitle className="text-xl font-bold text-gray-900">
+                              {issue.title}
+                            </CardTitle>
+                            <div className="flex flex-wrap gap-2 mt-2">
                               <Badge
-                                className={
-                                  issue.importance === "high"
-                                    ? "bg-red-100 text-red-800 hover:bg-red-100 rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                                    : issue.importance === "medium"
-                                    ? "bg-orange-100 text-orange-800 hover:bg-orange-100 rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                                    : "bg-blue-100 text-blue-800 hover:bg-blue-100 rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                                }
+                                variant="outline"
+                                className="border rounded-full px-2.5 py-0.5 text-xs font-semibold"
                               >
-                                {issue.importance === "high"
-                                  ? "Высокий приоритет"
-                                  : issue.importance === "medium"
-                                  ? "Средний приоритет"
-                                  : "Низкий приоритет"}
+                                {getCategoryName(issue.category)}
                               </Badge>
-                            )}
-                            {issue.city && (
-                              <Badge className="bg-purple-100 text-purple-800 hover:bg-purple-100 rounded-full px-2.5 py-0.5 text-xs font-semibold">
-                                <FaMapMarkerAlt className="mr-1 h-3 w-3 inline" />
-                                {issue.city === "almaty"
-                                  ? "Алматы"
-                                  : issue.city === "astana"
-                                  ? "Астана"
-                                  : issue.city === "shymkent"
-                                  ? "Шымкент"
-                                  : issue.city === "karaganda"
-                                  ? "Караганда"
-                                  : issue.city === "aktobe"
-                                  ? "Актобе"
-                                  : issue.city}
+                              <Badge
+                                className={`${getStatusBadgeClass(
+                                  issue.status
+                                )} rounded-full px-2.5 py-0.5 text-xs font-semibold`}
+                              >
+                                {getStatusName(issue.status)}
                               </Badge>
-                            )}
-                          </div>
-                        </div>
-                        <div className="flex gap-2">
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-10 w-10 rounded-md hover:bg-blue-50 hover:text-blue-600"
-                            onClick={() => {
-                              setIssueToView(issue);
-                              setViewModalOpen(true);
-                            }}
-                          >
-                            <FaEye className="h-4 w-4" />
-                          </Button>
-                          {!isAdmin &&
-                            !isModerator &&
-                            issue.status === "to do" && (
-                              <Link href={`/account/add-issue?id=${issue.id}`}>
-                                <Button
-                                  size="icon"
-                                  variant="ghost"
-                                  className="h-10 w-10 rounded-md hover:bg-blue-50 hover:text-blue-600"
+                              {issue.importance && (
+                                <Badge
+                                  className={
+                                    issue.importance === "high"
+                                      ? "bg-red-100 text-red-800 hover:bg-red-100 rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                                      : issue.importance === "medium"
+                                      ? "bg-orange-100 text-orange-800 hover:bg-orange-100 rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                                      : "bg-blue-100 text-blue-800 hover:bg-blue-100 rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                                  }
                                 >
-                                  <FaEdit className="h-4 w-4" />
-                                </Button>
-                              </Link>
-                            )}
-                          {isAdmin && (
+                                  {issue.importance === "high"
+                                    ? "Высокий приоритет"
+                                    : issue.importance === "medium"
+                                    ? "Средний приоритет"
+                                    : "Низкий приоритет"}
+                                </Badge>
+                              )}
+                              {issue.city && (
+                                <Badge className="bg-purple-100 text-purple-800 hover:bg-purple-100 rounded-full px-2.5 py-0.5 text-xs font-semibold">
+                                  <FaMapMarkerAlt className="mr-1 h-3 w-3 inline" />
+                                  {issue.city === "almaty"
+                                    ? "Алматы"
+                                    : issue.city === "astana"
+                                    ? "Астана"
+                                    : issue.city === "shymkent"
+                                    ? "Шымкент"
+                                    : issue.city === "karaganda"
+                                    ? "Караганда"
+                                    : issue.city === "aktobe"
+                                    ? "Актобе"
+                                    : issue.city}
+                                </Badge>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex gap-2">
                             <Button
                               size="icon"
                               variant="ghost"
-                              className="text-red-500 h-10 w-10 rounded-md hover:bg-red-50"
+                              className="h-10 w-10 rounded-md hover:bg-blue-50 hover:text-blue-600"
                               onClick={() => {
-                                setIssueToDelete(issue);
-                                setDeleteModalOpen(true);
+                                setIssueToView(issue);
+                                setViewModalOpen(true);
                               }}
                             >
-                              <FaTrash className="h-4 w-4" />
+                              <FaEye className="h-4 w-4" />
                             </Button>
-                          )}
+                            {!isAdmin &&
+                              !isModerator &&
+                              issue.status === "to do" && (
+                                <Link
+                                  href={`/account/add-issue?id=${issue.id}`}
+                                >
+                                  <Button
+                                    size="icon"
+                                    variant="ghost"
+                                    className="h-10 w-10 rounded-md hover:bg-blue-50 hover:text-blue-600"
+                                  >
+                                    <FaEdit className="h-4 w-4" />
+                                  </Button>
+                                </Link>
+                              )}
+                            {isAdmin && (
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="text-red-500 h-10 w-10 rounded-md hover:bg-red-50"
+                                onClick={() => {
+                                  setIssueToDelete(issue);
+                                  setDeleteModalOpen(true);
+                                }}
+                              >
+                                <FaTrash className="h-4 w-4" />
+                              </Button>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="p-4">
-                      <CardDescription className="mb-4 text-sm text-gray-500">
-                        {issue.description.substring(0, 150)}
-                        {issue.description.length > 150 && "..."}
-                      </CardDescription>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                        <div>
-                          <p className="text-gray-500">Создано:</p>
-                          <p className="font-medium">
-                            {formatDate(issue.createdAt)}
-                          </p>
-                        </div>
-                        {issue.deadline && (
+                      </CardHeader>
+                      <CardContent className="p-4">
+                        <CardDescription className="mb-4 text-sm text-gray-500">
+                          {issue.description.substring(0, 150)}
+                          {issue.description.length > 150 && "..."}
+                        </CardDescription>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                           <div>
-                            <p className="text-gray-500">Дедлайн:</p>
+                            <p className="text-gray-500">Создано:</p>
                             <p className="font-medium">
-                              {formatDate(issue.deadline)}
+                              {formatDate(issue.createdAt)}
                             </p>
                           </div>
-                        )}
-                        {issue.assignedTo && (
-                          <div>
-                            <p className="text-gray-500">Ответственный:</p>
-                            <p className="font-medium">{issue.assignedTo}</p>
-                          </div>
-                        )}
-                        {(isAdmin || isModerator) && (
-                          <div>
-                            <p className="text-gray-500">Автор:</p>
-                            <p className="font-medium">{issue.userName}</p>
-                          </div>
-                        )}
-                        {issue.adminComment && (
-                          <div className="md:col-span-2 mt-2 p-3 bg-gray-50 rounded-md">
-                            <p className="text-gray-500 font-medium">
-                              Комментарий администратора:
-                            </p>
-                            <p>{issue.adminComment}</p>
-                          </div>
-                        )}
-                      </div>
-
-                      {isAdmin && (
-                        <div className="flex gap-2 mt-4">
-                          {issue.status === "to do" && (
-                            <>
-                              <Button
-                                size="sm"
-                                className="bg-green-600 hover:bg-green-700 text-white h-9 rounded-md px-3"
-                                onClick={() => handleAcceptIssue(issue)}
-                              >
-                                Назначить исполнителя
-                              </Button>
-                              <Button
-                                size="sm"
-                                className="bg-red-500 text-white hover:bg-red-600 h-9 rounded-md px-3"
-                                onClick={() => {
-                                  setIssueToReject(issue);
-                                  setRejectModalOpen(true);
-                                }}
-                              >
-                                Отклонить
-                              </Button>
-                            </>
+                          {issue.deadline && (
+                            <div>
+                              <p className="text-gray-500">Дедлайн:</p>
+                              <p className="font-medium">
+                                {formatDate(issue.deadline)}
+                              </p>
+                            </div>
                           )}
-
-                          {issue.status === "review" && (
-                            <>
-                              <Button
-                                size="sm"
-                                className="bg-green-600 hover:bg-green-700 text-white h-9 rounded-md px-3"
-                                onClick={() => handleAdminCompleteIssue(issue)}
-                              >
-                                Подтвердить выполнение
-                              </Button>
-                              <Button
-                                size="sm"
-                                className="bg-red-500 text-white hover:bg-red-600 h-9 rounded-md px-3"
-                                onClick={() => {
-                                  setIssueToReject(issue);
-                                  setRejectModalOpen(true);
-                                }}
-                              >
-                                Вернуть на доработку
-                              </Button>
-                            </>
+                          {issue.assignedTo && (
+                            <div>
+                              <p className="text-gray-500">Ответственный:</p>
+                              <p className="font-medium">{issue.assignedTo}</p>
+                            </div>
+                          )}
+                          {(isAdmin || isModerator) && (
+                            <div>
+                              <p className="text-gray-500">Автор:</p>
+                              <p className="font-medium">{issue.userName}</p>
+                            </div>
+                          )}
+                          {issue.adminComment && (
+                            <div className="md:col-span-2 mt-2 p-3 bg-gray-50 rounded-md">
+                              <p className="text-gray-500 font-medium">
+                                Комментарий администратора:
+                              </p>
+                              <p>{issue.adminComment}</p>
+                            </div>
                           )}
                         </div>
-                      )}
 
-                      {isModerator && (
-                        <div className="flex gap-2 mt-4">
-                          {issue.status === "progress" && (
-                            <Button
-                              size="sm"
-                              className="bg-blue-600 hover:bg-blue-700 text-white h-9 rounded-md px-3"
-                              onClick={() => handleCompleteIssue(issue)}
-                            >
-                              Отметить как выполненное
-                            </Button>
-                          )}
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
-                ))
+                        {isAdmin && (
+                          <div className="flex gap-2 mt-4">
+                            {issue.status === "to do" && (
+                              <>
+                                <Button
+                                  size="sm"
+                                  className="bg-green-600 hover:bg-green-700 text-white h-9 rounded-md px-3"
+                                  onClick={() => handleAcceptIssue(issue)}
+                                >
+                                  Назначить исполнителя
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  className="bg-red-500 text-white hover:bg-red-600 h-9 rounded-md px-3"
+                                  onClick={() => {
+                                    setIssueToReject(issue);
+                                    setRejectModalOpen(true);
+                                  }}
+                                >
+                                  Отклонить
+                                </Button>
+                              </>
+                            )}
+
+                            {issue.status === "review" && (
+                              <>
+                                <Button
+                                  size="sm"
+                                  className="bg-green-600 hover:bg-green-700 text-white h-9 rounded-md px-3"
+                                  onClick={() =>
+                                    handleAdminCompleteIssue(issue)
+                                  }
+                                >
+                                  Подтвердить выполнение
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  className="bg-red-500 text-white hover:bg-red-600 h-9 rounded-md px-3"
+                                  onClick={() => {
+                                    setIssueToReject(issue);
+                                    setRejectModalOpen(true);
+                                  }}
+                                >
+                                  Вернуть на доработку
+                                </Button>
+                              </>
+                            )}
+                          </div>
+                        )}
+
+                        {isModerator && (
+                          <div className="flex gap-2 mt-4">
+                            {issue.status === "progress" && (
+                              <Button
+                                size="sm"
+                                className="bg-blue-600 hover:bg-blue-700 text-white h-9 rounded-md px-3"
+                                onClick={() => handleCompleteIssue(issue)}
+                              >
+                                Отметить как выполненное
+                              </Button>
+                            )}
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
+                  ))}
+
+                  {/* Добавление пагинации */}
+                  <Pagination
+                    totalPages={getTotalPages(statusItem.value)}
+                    currentPage={currentPage}
+                    onPageChange={handlePageChange}
+                  />
+                </>
               ) : (
                 <div className="flex flex-col items-center justify-center py-12 text-center bg-white rounded-lg shadow-sm border border-gray-200">
                   <div className="text-6xl mb-4">🔍</div>
