@@ -5,7 +5,9 @@ import { CreateIssueRequest, IssuesState } from "./types";
 
 const initialState: IssuesState = {
   resources: null,
+  userIssues: null,
   isLoadingResources: false,
+  isLoadingIssues: false,
   isSubmitting: false,
   error: null,
   successMessage: null,
@@ -55,6 +57,28 @@ export const createIssue = createAsyncThunk(
   }
 );
 
+// Fetch user issues
+export const fetchUserIssues = createAsyncThunk(
+  "issues/fetchUserIssues",
+  async (_, { rejectWithValue }) => {
+    try {
+      return await issuesService.getUserIssues();
+    } catch (error: unknown) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "response" in error &&
+        error.response &&
+        typeof error.response === "object" &&
+        "data" in error.response
+      ) {
+        return rejectWithValue(error.response.data);
+      }
+      return rejectWithValue({ message: "Failed to fetch user issues" });
+    }
+  }
+);
+
 const issuesSlice = createSlice({
   name: "issues",
   initialState,
@@ -92,6 +116,20 @@ const issuesSlice = createSlice({
     });
     builder.addCase(createIssue.rejected, (state, action) => {
       state.isSubmitting = false;
+      state.error = action.payload as string;
+    });
+    
+    // Fetch user issues
+    builder.addCase(fetchUserIssues.pending, (state) => {
+      state.isLoadingIssues = true;
+      state.error = null;
+    });
+    builder.addCase(fetchUserIssues.fulfilled, (state, action) => {
+      state.isLoadingIssues = false;
+      state.userIssues = action.payload;
+    });
+    builder.addCase(fetchUserIssues.rejected, (state, action) => {
+      state.isLoadingIssues = false;
       state.error = action.payload as string;
     });
   },

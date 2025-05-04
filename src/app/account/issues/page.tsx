@@ -1,6 +1,7 @@
+// src/app/account/issues/page.tsx
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -11,6 +12,7 @@ import {
   FaUser,
   FaClock,
   FaExclamationTriangle,
+  FaPlusCircle,
   FaPaperclip,
   FaCalendarAlt,
   FaMapMarkerAlt,
@@ -24,14 +26,11 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  CardFooter,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { useAppSelector } from "@/lib/store";
-import {
-  formatDate,
-  getCategoryName,
-  getStatusName,
-} from "@/lib/utils";
+import { useAppSelector, useAppDispatch } from "@/lib/store";
+import { formatDate, getCategoryName, getStatusName } from "@/lib/utils";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import {
@@ -65,8 +64,8 @@ import {
 } from "@/components/ui/popover";
 import { format } from "date-fns";
 import { ru } from "date-fns/locale";
+import { fetchUserIssues } from "@/features/issues/issuesSlice";
 
-// Define a proper interface for issue items
 interface IssueItem {
   id: string;
   title: string;
@@ -83,10 +82,17 @@ interface IssueItem {
   city?: string;
   district?: string;
   photo?: string;
+  likes?: number;
+  comments?: number;
 }
 
 export default function IssuesPage() {
+  const dispatch = useAppDispatch();
   const { user } = useAppSelector((state) => state.auth);
+  const { userIssues, isLoadingIssues } = useAppSelector(
+    (state) => state.issues
+  );
+
   const isAdmin = user?.role === "admin";
   const isModerator = user?.role === "moderator";
   const isUser = user?.role === "user";
@@ -103,30 +109,31 @@ export default function IssuesPage() {
   const [issueToDelete, setIssueToDelete] = useState<IssueItem | null>(null);
   const [issueToReject, setIssueToReject] = useState<IssueItem | null>(null);
   const [issueToView, setIssueToView] = useState<IssueItem | null>(null);
-  const [issueToComplete, setIssueToComplete] = useState<IssueItem | null>(null);
+  const [issueToComplete, setIssueToComplete] = useState<IssueItem | null>(
+    null
+  );
 
-  // Accept Modal State
   const [responsiblePerson, setResponsiblePerson] = useState("Tender");
   const [dueDate, setDueDate] = useState("Today");
   const [status, setStatus] = useState("In Progress");
   const [importance, setImportance] = useState("Medium");
   const [attachments, setAttachments] = useState<File[]>([]);
 
-  // Complete Modal State
   const [completeComment, setCompleteComment] = useState("");
   const [resultPhotos, setResultPhotos] = useState<File[]>([]);
   const [resultPreviewUrls, setResultPreviewUrls] = useState<string[]>([]);
 
-  // Admin Complete Modal State
   const [adminComment, setAdminComment] = useState("");
 
-  // Filter states
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
   const [dateFilter, setDateFilter] = useState<Date | undefined>(undefined);
   const [calendarDate, setCalendarDate] = useState<Date>(new Date());
   const [calendarOpen, setCalendarOpen] = useState(false);
 
-  // Get all possible statuses based on user role
+  useEffect(() => {
+    dispatch(fetchUserIssues());
+  }, [dispatch]);
+
   const getStatusesForRole = () => {
     if (isAdmin) {
       return [
@@ -156,9 +163,20 @@ export default function IssuesPage() {
 
   const statuses = getStatusesForRole();
   const defaultStatus = statuses[0].value;
-  // Using activeStatus in a data attribute to show it's being used
   const [activeStatus, setActiveStatus] = useState(defaultStatus);
 
+  const mapApiStatusToUi = (apiStatus: string): string => {
+    const statusMap: Record<string, string> = {
+      pending: "to do",
+      in_progress: "progress",
+      in_review: "review",
+      done: "done",
+      declined: "reject",
+    };
+    return statusMap[apiStatus] || apiStatus;
+  };
+
+  // Fallback to our static data if API data isn't available yet
   const [issues] = useState([
     {
       id: "1",
@@ -178,137 +196,80 @@ export default function IssuesPage() {
       photo:
         "https://sun9-65.userapi.com/s/v1/if2/nttySWpyrJxho8BV4vOBi4Se_XTHEZJt2QTcTRXHiQH04jdoZBoopRNwDgKdgJ00SIpvAi93APbZZpIMZT8CKTI1.jpg?quality=96&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,442x442&from=bu&u=orFgsJiOsLFnnncES6c-NzoYx7DkF56--_Rg871rF3k&cs=442x442",
     },
-    {
-      id: "2",
-      title: "Неработающий фонарь",
-      description: "Не горит уличный фонарь на улице Гагарина, 42",
-      status: "progress",
-      category: "lighting",
-      createdAt: new Date(2023, 4, 20).toISOString(),
-      userName: "Иван Иванов",
-      userId: "123",
-      deadline: new Date(2023, 5, 1).toISOString(),
-      assignedTo: "Служба освещения",
-      importance: "medium",
-      city: "almaty",
-      district: "auezov",
-      photo:
-        "https://sun9-65.userapi.com/s/v1/if2/nttySWpyrJxho8BV4vOBi4Se_XTHEZJt2QTcTRXHiQH04jdoZBoopRNwDgKdgJ00SIpvAi93APbZZpIMZT8CKTI1.jpg?quality=96&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,442x442&from=bu&u=orFgsJiOsLFnnncES6c-NzoYx7DkF56--_Rg871rF3k&cs=442x442",
-    },
-    {
-      id: "3",
-      title: "Сломанная скамейка",
-      description: "Сломана скамейка в парке Горького",
-      status: "to do",
-      category: "parks",
-      createdAt: new Date(2023, 4, 25).toISOString(),
-      userName: "Иван Иванов",
-      userId: "123",
-      city: "almaty",
-      district: "bostandyk",
-      photo:
-        "https://sun9-65.userapi.com/s/v1/if2/nttySWpyrJxho8BV4vOBi4Se_XTHEZJt2QTcTRXHiQH04jdoZBoopRNwDgKdgJ00SIpvAi93APbZZpIMZT8CKTI1.jpg?quality=96&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,442x442&from=bu&u=orFgsJiOsLFnnncES6c-NzoYx7DkF56--_Rg871rF3k&cs=442x442",
-    },
-    {
-      id: "4",
-      title: "Отсутствие уличных указателей",
-      description: "На перекрестке отсутствуют указатели улиц",
-      status: "review",
-      category: "safety",
-      createdAt: new Date(2023, 5, 5).toISOString(),
-      userName: "Петр Петров",
-      userId: "456",
-      deadline: new Date(2023, 5, 20).toISOString(),
-      assignedTo: "Городская служба",
-      importance: "low",
-      city: "astana",
-      district: "esil",
-      photo:
-        "https://sun9-65.userapi.com/s/v1/if2/nttySWpyrJxho8BV4vOBi4Se_XTHEZJt2QTcTRXHiQH04jdoZBoopRNwDgKdgJ00SIpvAi93APbZZpIMZT8CKTI1.jpg?quality=96&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,442x442&from=bu&u=orFgsJiOsLFnnncES6c-NzoYx7DkF56--_Rg871rF3k&cs=442x442",
-    },
-    {
-      id: "5",
-      title: "Переполненные мусорные баки",
-      description: "Во дворе дома не вывозят мусор уже неделю",
-      status: "reject",
-      category: "cleanliness",
-      createdAt: new Date(2023, 5, 10).toISOString(),
-      userName: "Мария Сидорова",
-      userId: "789",
-      deadline: new Date(2023, 5, 15).toISOString(),
-      assignedTo: "Служба уборки",
-      importance: "high",
-      adminComment: "Не в нашей компетенции, обратитесь в управляющую компанию",
-      city: "shymkent",
-      district: "abay",
-      photo:
-        "https://sun9-65.userapi.com/s/v1/if2/nttySWpyrJxho8BV4vOBi4Se_XTHEZJt2QTcTRXHiQH04jdoZBoopRNwDgKdgJ00SIpvAi93APbZZpIMZT8CKTI1.jpg?quality=96&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,442x442&from=bu&u=orFgsJiOsLFnnncES6c-NzoYx7DkF56--_Rg871rF3k&cs=442x442",
-    },
-    {
-      id: "6",
-      title: "Отсутствие пандусов",
-      description: "В здании администрации отсутствуют пандусы для инвалидов",
-      status: "progress",
-      category: "other",
-      createdAt: new Date(2023, 6, 1).toISOString(),
-      userName: "Алексей Иванов",
-      userId: "101",
-      deadline: new Date(2023, 7, 1).toISOString(),
-      assignedTo: "Строительная служба",
-      importance: "medium",
-      city: "karaganda",
-      district: "kazybek-bi",
-      photo:
-        "https://sun9-65.userapi.com/s/v1/if2/nttySWpyrJxho8BV4vOBi4Se_XTHEZJt2QTcTRXHiQH04jdoZBoopRNwDgKdgJ00SIpvAi93APbZZpIMZT8CKTI1.jpg?quality=96&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,442x442&from=bu&u=orFgsJiOsLFnnncES6c-NzoYx7DkF56--_Rg871rF3k&cs=442x442",
-    },
-    {
-      id: "7",
-      title: "Проблемы с автобусным маршрутом",
-      description: "Автобус №42 не соблюдает расписание",
-      status: "review",
-      category: "public_transport",
-      createdAt: new Date(2023, 6, 15).toISOString(),
-      userName: "Елена Смирнова",
-      userId: "202",
-      deadline: new Date(2023, 7, 10).toISOString(),
-      assignedTo: "Транспортная служба",
-      importance: "low",
-      city: "aktobe",
-      district: "astana",
-      photo:
-        "https://sun9-65.userapi.com/s/v1/if2/nttySWpyrJxho8BV4vOBi4Se_XTHEZJt2QTcTRXHiQH04jdoZBoopRNwDgKdgJ00SIpvAi93APbZZpIMZT8CKTI1.jpg?quality=96&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,442x442&from=bu&u=orFgsJiOsLFnnncES6c-NzoYx7DkF56--_Rg871rF3k&cs=442x442",
-    },
   ]);
 
+  const [likedIssues, setLikedIssues] = useState<Record<string, boolean>>({});
+  const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
+
   const filteredIssues = (status: string) => {
-    let result = issues;
-
-    if (isUser && !isAdmin && !isModerator) {
-      result = result.filter((issue) => issue.userId === user?.id);
-    }
-
-    result = result.filter((issue) => issue.status === status);
-
-    if (searchQuery) {
-      result = result.filter(
-        (issue) =>
-          issue.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          issue.description.toLowerCase().includes(searchQuery.toLowerCase())
-      );
-    }
-
-    if (dateFilter) {
-      result = result.filter((issue) => {
-        const issueDate = new Date(issue.createdAt);
-        return (
-          issueDate.getDate() === dateFilter.getDate() &&
-          issueDate.getMonth() === dateFilter.getMonth() &&
-          issueDate.getFullYear() === dateFilter.getFullYear()
+    if (userIssues && userIssues.data && userIssues.data.length > 0) {
+      const statusMap: Record<string, string> = {
+        "pending": "to do",
+        "in_progress": "progress",
+        "in_review": "review",
+        "done": "done",
+        "declined": "reject"
+      };
+      
+      let result = userIssues.data.map(issue => ({
+        id: issue.problem_id.toString(),
+        title: issue.title,
+        description: issue.description,
+        status: statusMap[issue.status] || issue.status,
+        category: issue.category.id.toString(),
+        createdAt: issue.created_at,
+        userName: `${issue.user.name} ${issue.user.surname || ""}`.trim(),
+        userId: issue.user_id.toString(),
+        photo: issue.photos && issue.photos.length > 0 ? issue.photos[0] : "",
+        city: issue.location.city?.name || "",
+        district: "",
+        likes: issue.likes?.count || 0,
+        comments: issue.comments_count || 0,
+        // These fields are not in the API but used in the UI
+        importance: "medium", // Default value
+        assignedTo: undefined,
+        deadline: undefined,
+        adminComment: undefined
+      }));
+      
+      result = result.filter(issue => issue.status === status);
+      
+      if (searchQuery) {
+        result = result.filter(
+          (issue) =>
+            issue.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            issue.description.toLowerCase().includes(searchQuery.toLowerCase())
         );
-      });
+      }
+      
+      if (dateFilter) {
+        result = result.filter((issue) => {
+          const issueDate = new Date(issue.createdAt);
+          return (
+            issueDate.getDate() === dateFilter.getDate() &&
+            issueDate.getMonth() === dateFilter.getMonth() &&
+            issueDate.getFullYear() === dateFilter.getFullYear()
+          );
+        });
+      }
+      
+      return result;
     }
+    
+    return [];
+  };
 
-    return result;
+  const paginatedIssues = (status: string) => {
+    const filtered = filteredIssues(status);
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    return filtered.slice(startIndex, startIndex + itemsPerPage);
+  };
+
+  const itemsPerPage = 5;
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const totalPages = (status: string) => {
+    return Math.ceil(filteredIssues(status).length / itemsPerPage);
   };
 
   const handleAcceptIssue = (issue: IssueItem) => {
@@ -463,6 +424,18 @@ export default function IssuesPage() {
     return days;
   };
 
+  if (isLoadingIssues) {
+    return (
+      <div className="bg-gray-50 py-6">
+        <div className="container max-w-[1200px] px-[15px] mx-auto">
+          <div className="flex justify-center items-center py-20">
+            <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="bg-gray-50 py-6" data-active-status={activeStatus}>
       <div className="container max-w-[1200px] px-[15px] mx-auto space-y-6">
@@ -486,6 +459,7 @@ export default function IssuesPage() {
           {!isAdmin && !isModerator && (
             <Link href="/account/add-issue">
               <Button className="w-full sm:w-auto bg-blue-500 text-white hover:bg-blue-600">
+                <FaPlusCircle className="mr-2" />
                 Добавить проблему
               </Button>
             </Link>
@@ -631,8 +605,8 @@ export default function IssuesPage() {
               value={statusItem.value}
               className="space-y-4"
             >
-              {filteredIssues(statusItem.value).length > 0 ? (
-                filteredIssues(statusItem.value).map((issue) => (
+              {paginatedIssues(statusItem.value).length > 0 ? (
+                paginatedIssues(statusItem.value).map((issue) => (
                   <Card
                     key={issue.id}
                     className="border border-gray-200 rounded-lg bg-white shadow-sm hover:shadow-md transition-shadow"
@@ -640,7 +614,7 @@ export default function IssuesPage() {
                     <CardHeader className="p-4 bg-gradient-to-r from-blue-50 to-white">
                       <div className="flex items-start justify-between">
                         <div>
-                          <CardTitle className="text-xl text-gray-900">
+                          <CardTitle className="text-xl font-bold text-gray-900">
                             {issue.title}
                           </CardTitle>
                           <div className="flex flex-wrap gap-2 mt-2">
@@ -855,6 +829,7 @@ export default function IssuesPage() {
                   {!isAdmin && !isModerator && (
                     <Link href="/account/add-issue">
                       <Button className="bg-blue-500 hover:bg-blue-600 text-white">
+                        <FaPlusCircle className="mr-2" />
                         Добавить проблему
                       </Button>
                     </Link>
@@ -966,6 +941,7 @@ export default function IssuesPage() {
                       id="file-upload"
                       type="file"
                       className="hidden"
+                      multiple
                       onChange={(e) => handleAttachmentChange(e.target.files)}
                     />
                   </label>
@@ -1082,10 +1058,12 @@ export default function IssuesPage() {
                                 prev.filter((item) => item !== url)
                               );
                               setResultPhotos((prev) =>
-                                prev.filter((_, i) => 
-                                  prev.findIndex((_, idx) => 
-                                    URL.createObjectURL(prev[idx]) === url
-                                  ) !== i
+                                prev.filter(
+                                  (_, i) =>
+                                    prev.findIndex(
+                                      (_, idx) =>
+                                        URL.createObjectURL(prev[idx]) === url
+                                    ) !== i
                                 )
                               );
                             }}
@@ -1280,15 +1258,17 @@ export default function IssuesPage() {
               <div>
                 <h3 className="text-lg font-semibold mb-2">Фотографии</h3>
                 <div className="grid grid-cols-1 gap-4">
-                  <div className="relative aspect-video rounded-md overflow-hidden border border-gray-200 shadow-sm">
-                    <Image
-                      src={issueToView?.photo || ""}
-                      alt="Фотография проблемы"
-                      fill
-                      unoptimized
-                      className="object-cover"
-                    />
-                  </div>
+                  {issueToView?.photo && (
+                    <div className="relative aspect-video rounded-md overflow-hidden border border-gray-200 shadow-sm">
+                      <Image
+                        src={issueToView.photo}
+                        alt="Фотография проблемы"
+                        fill
+                        unoptimized
+                        className="object-cover"
+                      />
+                    </div>
+                  )}
                   {issueToView?.status === "done" && (
                     <>
                       <h3 className="text-lg font-semibold mb-2">
@@ -1326,8 +1306,8 @@ export default function IssuesPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Вы уверены, что хотите удалить?</AlertDialogTitle>
             <AlertDialogDescription>
-              Это действие нельзя отменить. Проблема &quot;{issueToDelete?.title}&quot;
-              будет навсегда удалена из системы.
+              Это действие нельзя отменить. Проблема &quot;
+              {issueToDelete?.title}&quot; будет навсегда удалена из системы.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1350,8 +1330,8 @@ export default function IssuesPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Отклонить проблему?</AlertDialogTitle>
             <AlertDialogDescription>
-              Вы собираетесь отклонить проблему &quot;{issueToReject?.title}&quot;.
-              Пожалуйста, укажите причину отказа.
+              Вы собираетесь отклонить проблему &quot;{issueToReject?.title}
+              &quot;. Пожалуйста, укажите причину отказа.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="mb-4">
