@@ -51,9 +51,8 @@ import {
 export default function AddIssuePage() {
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const { resources, isLoadingResources, successMessage, isSubmitting } = useAppSelector(
-    (state) => state.issues
-  );
+  const { resources, isLoadingResources, successMessage, isSubmitting } =
+    useAppSelector((state) => state.issues);
 
   useEffect(() => {
     if (!resources && !isLoadingResources) {
@@ -63,12 +62,11 @@ export default function AddIssuePage() {
 
   useEffect(() => {
     if (successMessage && !isSubmitting) {
-      // Important: Only redirect when not submitting and we have success message
       console.log("Redirecting to issues page...");
       setTimeout(() => {
         router.push("/account/issues");
         dispatch(resetIssueState());
-      }, 500); // Small delay to ensure state is stable
+      }, 500);
     }
   }, [successMessage, isSubmitting, router, dispatch]);
 
@@ -163,11 +161,9 @@ function IssueForm() {
     }
   }, [selectedCity, form]);
 
-  // Local success detection for form submission
   useEffect(() => {
     if (successMessage) {
       console.log("Success message detected in form:", successMessage);
-      // We can also use this to handle redirect at the form level if needed
     }
   }, [successMessage, router]);
 
@@ -191,11 +187,19 @@ function IssueForm() {
 
     try {
       await dispatch(createIssue(submissionData)).unwrap();
-      // Direct navigation after successful dispatch
       console.log("Issue created successfully, navigating...");
       router.push("/account/issues");
-    } catch (err) {
+    } catch (err: unknown) {
       console.error("Error creating issue:", err);
+
+      // Type assertion to avoid TypeScript errors
+      const errorObj = err as { message?: string };
+      form.setError("root", {
+        message:
+          errorObj && errorObj.message
+            ? String(errorObj.message)
+            : "Error creating issue. Please try again.",
+      });
     }
   };
 
@@ -219,6 +223,14 @@ function IssueForm() {
       handleFileChange(e.dataTransfer.files);
     }
   };
+
+  // Safely convert error to string using type assertion
+  const errorMessage =
+    typeof error === "string"
+      ? error
+      : error && typeof error === "object"
+      ? String((error as { message?: string }).message || "")
+      : "";
 
   return (
     <>
@@ -516,9 +528,9 @@ function IssueForm() {
                 </FormDescription>
               </div>
 
-              {(error || form.formState.errors.root) && (
+              {(errorMessage || form.formState.errors.root) && (
                 <div className="p-3 bg-red-50 text-sm font-medium text-red-500 rounded-md">
-                  {error || form.formState.errors.root?.message}
+                  {errorMessage || form.formState.errors.root?.message}
                 </div>
               )}
 

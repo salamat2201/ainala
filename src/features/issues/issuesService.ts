@@ -4,6 +4,7 @@ import {
   CreateIssueRequest,
   CreateIssueResponse,
   ProblemResources,
+  UserIssuesResponse,
 } from "./types";
 
 // Fetch problem resources (categories, cities, districts)
@@ -11,10 +12,12 @@ export const getProblemResources = async (): Promise<ProblemResources> => {
   const response = await api.get("/problem-resources");
   return response.data;
 };
-export const getUserIssues = async (): Promise<any> => {
+
+export const getUserIssues = async (): Promise<UserIssuesResponse> => {
   const response = await api.get("/user/problems");
   return response.data;
 };
+
 // Create new issue
 export const createIssue = async (
   issueData: CreateIssueRequest

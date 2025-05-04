@@ -133,9 +133,6 @@ export default function IssuesPage() {
     dispatch(fetchUserIssues());
   }, [dispatch]);
 
-  // При смене статуса сбрасываем текущую страницу
-  
-
   const getStatusesForRole = () => {
     if (isAdmin) {
       return [
@@ -169,7 +166,7 @@ export default function IssuesPage() {
   useEffect(() => {
     setCurrentPage(1);
   }, [activeStatus, searchQuery, dateFilter]);
-  // Fallback to our static data if API data isn't available yet
+
   const [issues] = useState([
     {
       id: "1",
@@ -215,8 +212,7 @@ export default function IssuesPage() {
         district: "",
         likes: issue.likes?.count || 0,
         comments: issue.comments_count || 0,
-        // These fields are not in the API but used in the UI
-        importance: "medium", // Default value
+        importance: "medium",
         assignedTo: undefined,
         deadline: undefined,
         adminComment: undefined,
@@ -418,7 +414,6 @@ export default function IssuesPage() {
     return days;
   };
 
-  // Компонент пагинации
   const Pagination = ({
     totalPages,
     currentPage,
@@ -431,12 +426,12 @@ export default function IssuesPage() {
     if (totalPages <= 1) return null;
 
     const generatePageNumbers = () => {
-      let pages = [];
+      const pages = [];
       const maxVisiblePages = 5;
       const halfVisible = Math.floor(maxVisiblePages / 2);
 
       let startPage = Math.max(1, currentPage - halfVisible);
-      let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
+      const endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
 
       if (endPage - startPage + 1 < maxVisiblePages) {
         startPage = Math.max(1, endPage - maxVisiblePages + 1);
@@ -899,7 +894,6 @@ export default function IssuesPage() {
                     </Card>
                   ))}
 
-                  {/* Добавление пагинации */}
                   <Pagination
                     totalPages={getTotalPages(statusItem.value)}
                     currentPage={currentPage}
