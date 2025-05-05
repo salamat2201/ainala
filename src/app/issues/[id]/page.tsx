@@ -25,19 +25,14 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Textarea } from "@/components/ui/textarea";
 import { useAppDispatch, useAppSelector } from "@/lib/store";
-import {
-  fetchPublicIssueById,
-  likeIssue,
-  addIssueComment,
-  fetchIssueComments,
-} from "@/features/issues/issuesSlice";
+import { fetchPublicIssueById, likeIssue } from "@/features/issues/issuesSlice";
 import { formatDate, getStatusName, getCategoryName } from "@/lib/utils";
+import CommentList from "@/components/comments/CommentList";
+import CommentForm from "@/components/comments/CommentForm";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 
-// Mapbox token should be stored in environment variables in production
 mapboxgl.accessToken =
   "pk.eyJ1IjoibWVpcm1hbi1pcy1yZWF0b3IiLCJhIjoiY2x5NjVnajRtMDc0ZjJsc2F3N2Q0NDRzbSJ9.13Tc_KoZqw1j0Fo79Eo1iw";
 
@@ -49,12 +44,10 @@ export default function IssueDetailPage({
   const dispatch = useAppDispatch();
   const router = useRouter();
   const issueId = React.use(params).id;
-  const { currentIssue, isLoadingIssue, error, comments } = useAppSelector(
+  const { currentIssue, isLoadingIssue, error } = useAppSelector(
     (state) => state.issues
   );
   const { isAuthenticated } = useAppSelector((state) => state.auth);
-  const [comment, setComment] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
   const marker = useRef<mapboxgl.Marker | null>(null);
@@ -62,18 +55,15 @@ export default function IssueDetailPage({
   useEffect(() => {
     if (issueId) {
       dispatch(fetchPublicIssueById(issueId));
-      dispatch(fetchIssueComments(issueId));
     }
   }, [dispatch, issueId]);
 
   useEffect(() => {
     if (currentIssue && mapContainer.current) {
-      // Extract issue data - handle both direct issue and wrapped data structure
       const issue =
         currentIssue.data ||
         ("problem" in currentIssue ? currentIssue.problem : currentIssue);
 
-      // Check if location coordinates exist
       if (
         issue.location?.coordinates?.lat &&
         issue.location?.coordinates?.lng
@@ -81,7 +71,6 @@ export default function IssueDetailPage({
         const lat = parseFloat(issue.location.coordinates.lat);
         const lng = parseFloat(issue.location.coordinates.lng);
 
-        // Initialize map if it doesn't exist yet
         if (!map.current) {
           map.current = new mapboxgl.Map({
             container: mapContainer.current,
@@ -90,15 +79,12 @@ export default function IssueDetailPage({
             zoom: 14,
           });
 
-          // Add navigation controls
           map.current.addControl(new mapboxgl.NavigationControl(), "top-right");
 
-          // Add marker
           marker.current = new mapboxgl.Marker({ color: "#3b82f6" })
             .setLngLat([lng, lat])
             .addTo(map.current);
 
-          // Add popup with address information
           const popup = new mapboxgl.Popup({ offset: 25 })
             .setLngLat([lng, lat])
             .setHTML(
@@ -108,7 +94,6 @@ export default function IssueDetailPage({
 
           marker.current.setPopup(popup);
         } else {
-          // Update existing map and marker
           map.current.setCenter([lng, lat]);
           if (marker.current) {
             marker.current.setLngLat([lng, lat]);
@@ -117,7 +102,6 @@ export default function IssueDetailPage({
       }
     }
 
-    // Cleanup map when component unmounts
     return () => {
       if (map.current) {
         map.current.remove();
@@ -131,26 +115,6 @@ export default function IssueDetailPage({
       dispatch(likeIssue(issueId));
     } else {
       router.push("/auth/login");
-    }
-  };
-
-  const handleSubmitComment = async () => {
-    if (!isAuthenticated) {
-      router.push("/auth/login");
-      return;
-    }
-
-    if (!comment.trim()) return;
-
-    setIsSubmitting(true);
-    try {
-      await dispatch(addIssueComment({ issueId, content: comment })).unwrap();
-      setComment("");
-      dispatch(fetchIssueComments(issueId));
-    } catch (error) {
-      console.error("Failed to add comment:", error);
-    } finally {
-      setIsSubmitting(false);
     }
   };
 
@@ -204,14 +168,12 @@ export default function IssueDetailPage({
     );
   }
 
-  // Extract issue data - handle both direct issue and wrapped data structure
   const issue =
     currentIssue.data ||
     ("problem" in currentIssue ? currentIssue.problem : currentIssue);
 
   const hasSolution = issue.status === "done" && issue.report;
 
-  // Check if location coordinates exist
   const hasLocationData =
     issue.location?.coordinates?.lat && issue.location?.coordinates?.lng;
 
@@ -502,26 +464,11 @@ export default function IssueDetailPage({
               <CardTitle className="text-lg font-semibold text-gray-900">
                 Комментарии
               </CardTitle>
-              <CardDescription className="text-sm text-gray-500">
-                {comments?.length || 0} комментариев
-              </CardDescription>
             </CardHeader>
             <CardContent className="p-4">
               {isAuthenticated ? (
                 <div className="mb-6">
-                  <Textarea
-                    placeholder="Напишите комментарий..."
-                    value={comment}
-                    onChange={(e) => setComment(e.target.value)}
-                    className="mb-3 h-24"
-                  />
-                  <Button
-                    onClick={handleSubmitComment}
-                    className="bg-blue-500 text-white hover:bg-blue-600"
-                    disabled={isSubmitting || !comment.trim()}
-                  >
-                    {isSubmitting ? "Отправка..." : "Отправить комментарий"}
-                  </Button>
+                  <CommentForm problemId={issueId} />
                 </div>
               ) : (
                 <div className="mb-6 p-4 bg-gray-50 rounded-lg text-center">
@@ -538,48 +485,7 @@ export default function IssueDetailPage({
 
               <Separator className="my-4" />
 
-              {comments && comments.length > 0 ? (
-                <div className="space-y-4">
-                  {comments.map((comment, index) => (
-                    <div key={index} className="p-4 bg-gray-50 rounded-lg">
-                      <div className="flex items-start gap-3 mb-2">
-                        <div className="h-10 w-10 rounded-full overflow-hidden flex-shrink-0">
-                          {comment.user?.avatar ? (
-                            <Image
-                              src={comment.user.avatar}
-                              alt={comment.user.name}
-                              width={40}
-                              height={40}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <div className="h-full w-full bg-blue-500 flex items-center justify-center text-white">
-                              {comment.user?.name?.charAt(0) || "U"}
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex-1">
-                          <div className="flex justify-between items-start">
-                            <p className="font-medium text-gray-900">
-                              {comment.user?.name} {comment.user?.surname || ""}
-                            </p>
-                            <p className="text-xs text-gray-500">
-                              {formatDate(comment.created_at)}
-                            </p>
-                          </div>
-                          <p className="text-gray-700 mt-1">
-                            {comment.content}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-8 bg-gray-50 rounded-lg">
-                  <p className="text-gray-500">Нет комментариев</p>
-                </div>
-              )}
+              <CommentList problemId={issueId} />
             </CardContent>
           </Card>
         </div>

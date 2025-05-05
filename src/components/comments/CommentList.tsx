@@ -1,0 +1,181 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useAppDispatch, useAppSelector } from "@/lib/store";
+import {
+  fetchComments,
+  removeComment,
+  Comment,
+} from "@/features/comments/commentsSlice";
+import { formatDate } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { FaEdit, FaTrash } from "react-icons/fa";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import CommentForm from "./CommentForm";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+
+interface CommentListProps {
+  problemId: string;
+}
+
+export default function CommentList({ problemId }: CommentListProps) {
+  const dispatch = useAppDispatch();
+  const { user } = useAppSelector((state) => state.auth);
+  const {
+    items: comments,
+    isLoading,
+    isSubmitting,
+  } = useAppSelector((state) => state.comments);
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [commentToDelete, setCommentToDelete] = useState<string | null>(null);
+
+  useEffect(() => {
+    dispatch(fetchComments(problemId));
+  }, [dispatch, problemId]);
+
+  const handleEdit = (comment: Comment) => {
+    if (comment && comment.id) {
+      setEditingCommentId(String(comment.id));
+    }
+  };
+
+  const handleCancelEdit = () => {
+    setEditingCommentId(null);
+  };
+
+  const handleDelete = (commentId: string) => {
+    setCommentToDelete(commentId);
+    setDeleteDialogOpen(true);
+  };
+
+  const confirmDelete = async () => {
+    if (commentToDelete) {
+      await dispatch(removeComment(commentToDelete));
+      setDeleteDialogOpen(false);
+      setCommentToDelete(null);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex justify-center py-8">
+        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-blue-500"></div>
+      </div>
+    );
+  }
+
+  if (!comments.length) {
+    return (
+      <div className="text-center py-8 bg-gray-50 rounded-lg">
+        <p className="text-gray-500">
+          No comments yet. Be the first to comment!
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {comments.map((comment) => (
+        <div
+          key={comment.id}
+          className="bg-gray-50 rounded-lg p-4 border border-gray-200"
+        >
+          {editingCommentId === String(comment.id) ? (
+            <CommentForm
+              problemId={problemId}
+              commentId={String(comment.id)}
+              initialValue={comment.text}
+              onCancel={handleCancelEdit}
+              isEdit={true}
+            />
+          ) : (
+            <>
+              <div className="flex items-start gap-3 mb-3">
+                <Avatar className="h-10 w-10 rounded-full overflow-hidden flex-shrink-0">
+                  {comment.user?.photo_url ? (
+                    <AvatarImage
+                      src={comment.user.photo_url}
+                      alt={comment.user.name}
+                    />
+                  ) : (
+                    <AvatarFallback className="bg-blue-500 text-white">
+                      {comment.user?.name.charAt(0).toUpperCase() || "U"}
+                    </AvatarFallback>
+                  )}
+                </Avatar>
+
+                <div className="flex-1">
+                  <div className="flex justify-between">
+                    <h4 className="font-medium text-gray-900">
+                      {comment.user?.name}
+                    </h4>
+                    <span className="text-xs text-gray-500">
+                      {formatDate(comment.created_at)}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-gray-700 whitespace-pre-line">
+                    {comment.text}
+                  </p>
+                </div>
+              </div>
+
+              {user && comment.user && user.id === String(comment.user.id) && (
+                <div className="flex justify-end gap-2 mt-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-blue-600 hover:text-blue-800 h-8 w-8 p-0"
+                    onClick={() => handleEdit(comment)}
+                  >
+                    <FaEdit />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-red-600 hover:text-red-800 h-8 w-8 p-0"
+                    onClick={() => handleDelete(String(comment.id))}
+                    disabled={isSubmitting}
+                  >
+                    <FaTrash />
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      ))}
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete your
+              comment.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-red-500 text-white hover:bg-red-600"
+              onClick={confirmDelete}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
