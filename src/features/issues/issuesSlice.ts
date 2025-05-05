@@ -9,6 +9,7 @@ import {
   IssuesState,
   IssueFilters,
   IssueStatus,
+  Comment,
 } from "./types";
 import { RootState } from "@/lib/store";
 
@@ -26,6 +27,8 @@ const initialState: IssuesState = {
   error: null,
   successMessage: null,
   lastFetchedAt: null,
+  comments: [],
+  isLoadingComments: false,
 };
 
 export const fetchProblemResources = createAsyncThunk(
@@ -167,6 +170,34 @@ export const getIssueById = createAsyncThunk(
   }
 );
 
+export const fetchPublicIssueById = createAsyncThunk(
+  "issues/fetchPublicIssueById",
+  async (issueId: string, { rejectWithValue, getState }) => {
+    const state = getState() as RootState;
+
+    if (state.issues.issuesById && state.issues.issuesById[issueId]) {
+      return { fromCache: true, data: state.issues.issuesById[issueId] };
+    }
+
+    try {
+      const response = await issuesService.getPublicIssueById(issueId);
+      return { fromCache: false, data: response };
+    } catch (error: unknown) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "response" in error &&
+        error.response &&
+        typeof error.response === "object" &&
+        "data" in error.response
+      ) {
+        return rejectWithValue(error.response.data);
+      }
+      return rejectWithValue({ message: "Failed to get issue details" });
+    }
+  }
+);
+
 export const updateIssue = createAsyncThunk(
   "issues/updateIssue",
   async (
@@ -229,6 +260,51 @@ export const likeIssue = createAsyncThunk(
         return rejectWithValue(error.response.data);
       }
       return rejectWithValue({ message: "Failed to like issue" });
+    }
+  }
+);
+
+export const fetchIssueComments = createAsyncThunk(
+  "issues/fetchIssueComments",
+  async (issueId: string, { rejectWithValue }) => {
+    try {
+      return await issuesService.getIssueComments(issueId);
+    } catch (error: unknown) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "response" in error &&
+        error.response &&
+        typeof error.response === "object" &&
+        "data" in error.response
+      ) {
+        return rejectWithValue(error.response.data);
+      }
+      return rejectWithValue({ message: "Failed to fetch comments" });
+    }
+  }
+);
+
+export const addIssueComment = createAsyncThunk(
+  "issues/addIssueComment",
+  async (
+    { issueId, content }: { issueId: string; content: string },
+    { rejectWithValue }
+  ) => {
+    try {
+      return await issuesService.addIssueComment(issueId, content);
+    } catch (error: unknown) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "response" in error &&
+        error.response &&
+        typeof error.response === "object" &&
+        "data" in error.response
+      ) {
+        return rejectWithValue(error.response.data);
+      }
+      return rejectWithValue({ message: "Failed to add comment" });
     }
   }
 );
@@ -348,6 +424,25 @@ const issuesSlice = createSlice({
       state.error = action.payload as string;
     });
 
+    builder.addCase(fetchPublicIssueById.pending, (state) => {
+      state.isLoadingIssue = true;
+      state.error = null;
+    });
+    builder.addCase(fetchPublicIssueById.fulfilled, (state, action) => {
+      state.isLoadingIssue = false;
+      state.currentIssue = action.payload.data;
+
+      if (action.payload.data && action.payload.data.data) {
+        const issueData = action.payload.data.data;
+        const problemId = issueData.problem_id.toString();
+        state.issuesById[problemId] = issueData;
+      }
+    });
+    builder.addCase(fetchPublicIssueById.rejected, (state, action) => {
+      state.isLoadingIssue = false;
+      state.error = action.payload as string;
+    });
+
     builder.addCase(updateIssue.pending, (state) => {
       state.isSubmitting = true;
       state.error = null;
@@ -407,6 +502,8 @@ const issuesSlice = createSlice({
         const issue = state.issuesById[issueId];
         if ("problem" in issue) {
           issue.problem.likes = newLikeStatus;
+        } else if ("data" in issue) {
+          issue.data.likes = newLikeStatus;
         } else {
           issue.likes = newLikeStatus;
         }
@@ -414,7 +511,11 @@ const issuesSlice = createSlice({
 
       // Update in currentIssue if it's the same issue
       if (state.currentIssue) {
-        if (
+        if ("data" in state.currentIssue && state.currentIssue.data) {
+          if (state.currentIssue.data.problem_id.toString() === issueId) {
+            state.currentIssue.data.likes = newLikeStatus;
+          }
+        } else if (
           "problem" in state.currentIssue &&
           state.currentIssue.problem.problem_id.toString() === issueId
         ) {
@@ -444,6 +545,41 @@ const issuesSlice = createSlice({
             : issue
         );
       }
+    });
+
+    builder.addCase(fetchIssueComments.pending, (state) => {
+      state.isLoadingComments = true;
+    });
+    builder.addCase(fetchIssueComments.fulfilled, (state, action) => {
+      state.isLoadingComments = false;
+      state.comments = action.payload;
+    });
+    builder.addCase(fetchIssueComments.rejected, (state) => {
+      state.isLoadingComments = false;
+    });
+
+    builder.addCase(addIssueComment.pending, (state) => {
+      state.isSubmitting = true;
+    });
+    builder.addCase(addIssueComment.fulfilled, (state) => {
+      state.isSubmitting = false;
+
+      // Обновляем счетчик комментариев в текущем issue
+      if (state.currentIssue) {
+        if ("data" in state.currentIssue && state.currentIssue.data) {
+          state.currentIssue.data.comments_count =
+            (state.currentIssue.data.comments_count || 0) + 1;
+        } else if ("problem" in state.currentIssue) {
+          state.currentIssue.problem.comments_count =
+            (state.currentIssue.problem.comments_count || 0) + 1;
+        } else if ("problem_id" in state.currentIssue) {
+          state.currentIssue.comments_count =
+            (state.currentIssue.comments_count || 0) + 1;
+        }
+      }
+    });
+    builder.addCase(addIssueComment.rejected, (state) => {
+      state.isSubmitting = false;
     });
   },
 });

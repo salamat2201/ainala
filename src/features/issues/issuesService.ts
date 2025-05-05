@@ -8,6 +8,7 @@ import {
   UpdateIssueResponse,
   IssueResponse,
   IssueFilters,
+  Comment,
 } from "./types";
 
 // Fetch problem resources (categories, cities, districts)
@@ -62,6 +63,14 @@ export const deleteIssue = async (
 export const getIssueById = async (
   issueId: string
 ): Promise<ProblemResponse> => {
+  const response = await api.get(`/problems/${issueId}`);
+  return response.data;
+};
+
+// Get public issue by ID
+export const getPublicIssueById = async (
+  issueId: string
+): Promise<{ data: ProblemResponse }> => {
   const response = await api.get(`/problems/${issueId}`);
   return response.data;
 };
@@ -136,16 +145,16 @@ export const likeIssue = async (
 };
 
 // Get comments for an issue
-export const getIssueComments = async (issueId: string): Promise<any> => {
+export const getIssueComments = async (issueId: string): Promise<Comment[]> => {
   const response = await api.get(`/problems/${issueId}/comments`);
-  return response.data;
+  return response.data.data || [];
 };
 
 // Add comment to an issue
 export const addIssueComment = async (
   issueId: string,
   content: string
-): Promise<any> => {
+): Promise<Comment> => {
   const response = await api.post(`/problems/${issueId}/comments`, { content });
   return response.data;
 };

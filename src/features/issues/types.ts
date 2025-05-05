@@ -72,6 +72,20 @@ export interface UserIssue {
     avatar: string | null;
   };
   responsible?: string;
+  report?: {
+    description: string | null;
+    assigned_at: string;
+    submitted_at: string;
+    confirmed_at: string;
+    moderator: {
+      id: number;
+      name: string;
+      surname: string | null;
+      email: string;
+      avatar: string | null;
+    };
+    photos: string[];
+  };
 }
 
 export interface UserIssuesResponse {
@@ -133,6 +147,23 @@ interface User {
   avatar: string | null;
 }
 
+interface Moderator {
+  id: number;
+  name: string;
+  surname: string | null;
+  email: string;
+  avatar: string | null;
+}
+
+interface Report {
+  description: string | null;
+  assigned_at: string;
+  submitted_at: string;
+  confirmed_at: string;
+  moderator: Moderator;
+  photos: string[];
+}
+
 export interface ProblemResponse {
   problem_id: number;
   user_id: number;
@@ -148,6 +179,7 @@ export interface ProblemResponse {
   comments_count: number;
   user: User;
   responsible?: string;
+  report?: Report;
 }
 
 export interface ProblemWrapper {
@@ -170,6 +202,8 @@ export interface IssuesState {
   error: string | null;
   successMessage: string | null;
   lastFetchedAt: number | null;
+  comments: Comment[];
+  isLoadingComments: boolean;
 }
 
 export interface UpdateIssueResponse {
@@ -225,6 +259,7 @@ export interface Issue {
   comments_count: number;
   user: IssueUser;
   responsible?: string;
+  report?: Report;
 }
 
 export interface IssueResponse {

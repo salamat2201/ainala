@@ -1,7 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   images: {
-    domains: ['diploma-bucket.s3.fr-par.scw.cloud'],
+    domains: ['diploma-bucket.s3.fr-par.scw.cloud','s3.fr-par.scw.cloud'],
+    
   },
 }
 
