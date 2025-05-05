@@ -1,4 +1,3 @@
-// src/app/issues/page.tsx
 "use client";
 
 import { useState, useEffect } from "react";
@@ -46,7 +45,11 @@ import {
 } from "@/components/ui/popover";
 import { format } from "date-fns";
 import { useToast } from "@/components/ui/use-toast";
-import { fetchProblemResources } from "@/features/issues/issuesSlice";
+import {
+  fetchProblemResources,
+  fetchIssues,
+  likeIssue,
+} from "@/features/issues/issuesSlice";
 import { fetchIssuesList } from "@/features/issues/issuesService";
 
 export default function IssuesPage() {
@@ -68,11 +71,9 @@ export default function IssuesPage() {
   const [issues, setIssues] = useState<any[]>([]);
   const [totalPages, setTotalPages] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
-  
+
   const [likedIssues, setLikedIssues] = useState<Record<string, boolean>>({});
   const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
-
-  const cityDistrictsData = getCityDistricts();
 
   useEffect(() => {
     dispatch(fetchProblemResources());
@@ -80,7 +81,16 @@ export default function IssuesPage() {
 
   useEffect(() => {
     fetchIssues();
-  }, [currentTab, selectedCategory, selectedCity, selectedDistrict, searchQuery, dateFrom, dateTo, currentPage]);
+  }, [
+    currentTab,
+    selectedCategory,
+    selectedCity,
+    selectedDistrict,
+    searchQuery,
+    dateFrom,
+    dateTo,
+    currentPage,
+  ]);
 
   const fetchIssues = async () => {
     try {
@@ -93,24 +103,29 @@ export default function IssuesPage() {
         search: searchQuery || undefined,
         from_date: dateFrom ? format(dateFrom, "yyyy-MM-dd") : undefined,
         to_date: dateTo ? format(dateTo, "yyyy-MM-dd") : undefined,
-        page: currentPage
+        page: currentPage,
       };
-      
+
       const response = await fetchIssuesList(filters);
       setIssues(response.data);
       setTotalPages(response.meta.last_page);
-      
+
       // Initialize like counts from fetched data
       const initialLikeCounts: Record<string, number> = {};
+      const initialLikedStatus: Record<string, boolean> = {};
+
       response.data.forEach((issue: any) => {
         initialLikeCounts[issue.problem_id] = issue.likes.count;
+        initialLikedStatus[issue.problem_id] = issue.likes.liked_by_user;
       });
+
       setLikeCounts(initialLikeCounts);
-      
+      setLikedIssues(initialLikedStatus);
     } catch (error) {
       toast({
         title: "Ошибка",
-        description: "Не удалось загрузить проблемы. Пожалуйста, попробуйте позже.",
+        description:
+          "Не удалось загрузить проблемы. Пожалуйста, попробуйте позже.",
         variant: "destructive",
       });
     } finally {
@@ -119,51 +134,73 @@ export default function IssuesPage() {
   };
 
   const getAvailableDistricts = () => {
-    if (selectedCity === "all") {
+    if (selectedCity === "all" || !resources) {
       return [];
     }
 
-    const cityData = cityDistrictsData.cities.find(
-      (city) => city.value === selectedCity
+    const cityData = resources.cities.find(
+      (city) => city.id.toString() === selectedCity
     );
+
     return cityData ? cityData.districts : [];
   };
 
-  useEffect(() => {
-    if (issues.length > 0) {
-      const initialLikeCounts: Record<string, number> = {};
-      issues.forEach((issue) => {
-        initialLikeCounts[issue.problem_id] = issue.likes.count;
+  const handleLike = async (issueId: string) => {
+    if (!isAuthenticated) {
+      toast({
+        title: "Необходима авторизация",
+        description: "Пожалуйста, войдите в систему, чтобы поддержать проблему",
+        variant: "destructive",
       });
-      setLikeCounts(initialLikeCounts);
+      return;
     }
-  }, [issues]);
 
-  const handleLike = (issueId: string) => {
-    if (!isAuthenticated) return;
+    try {
+      // Toggle liked state locally for immediate feedback
+      setLikedIssues((prev) => ({
+        ...prev,
+        [issueId]: !prev[issueId],
+      }));
 
-    setLikedIssues((prev) => ({
-      ...prev,
-      [issueId]: !prev[issueId],
-    }));
+      setLikeCounts((prev) => ({
+        ...prev,
+        [issueId]: prev[issueId] + (likedIssues[issueId] ? -1 : 1),
+      }));
 
-    setLikeCounts((prev) => ({
-      ...prev,
-      [issueId]: prev[issueId] + (likedIssues[issueId] ? -1 : 1),
-    }));
-    
-    // Here you would call the API to like/unlike the issue
+      // Call API to update like status
+      await dispatch(likeIssue(issueId)).unwrap();
+    } catch (error) {
+      // Revert local changes if API call fails
+      setLikedIssues((prev) => ({
+        ...prev,
+        [issueId]: !prev[issueId],
+      }));
+
+      setLikeCounts((prev) => ({
+        ...prev,
+        [issueId]: prev[issueId] + (likedIssues[issueId] ? 1 : -1),
+      }));
+
+      toast({
+        title: "Ошибка",
+        description:
+          "Не удалось обновить статус лайка. Пожалуйста, попробуйте позже.",
+        variant: "destructive",
+      });
+    }
   };
 
-  const getCityLabel = (cityValue: string) => {
-    const city = cityDistrictsData.cities.find((c) => c.value === cityValue);
-    return city ? city.label : "Выберите город";
+  const getCityLabel = (cityId: string) => {
+    if (!resources) return "Выберите город";
+
+    const city = resources.cities.find((c) => c.id.toString() === cityId);
+    return city ? city.name : "Выберите город";
   };
 
-  const getDistrictLabel = (districtValue: string) => {
+  const getDistrictLabel = (districtId: string) => {
     const districts = getAvailableDistricts();
-    const district = districts.find((d) => d.value === districtValue);
-    return district ? district.label : "Выберите район";
+    const district = districts.find((d) => d.id.toString() === districtId);
+    return district ? district.name : "Выберите район";
   };
 
   const handleCityChange = (city: string) => {
@@ -176,8 +213,19 @@ export default function IssuesPage() {
     if (dateRange === "from") {
       setDateFrom(date);
       setDateRange("to");
+
+      // If to date exists and is before the selected from date, clear it
+      if (dateTo && date > dateTo) {
+        setDateTo(undefined);
+      }
     } else {
-      setDateTo(date);
+      // Ensure to date is not before from date
+      if (dateFrom && date < dateFrom) {
+        // Set the to date same as the from date
+        setDateTo(dateFrom);
+      } else {
+        setDateTo(date);
+      }
       setDateRange("from");
     }
     setCurrentPage(1);
@@ -350,15 +398,16 @@ export default function IssuesPage() {
                 >
                   Все города
                 </SelectItem>
-                {cityDistrictsData.cities.map((city) => (
-                  <SelectItem
-                    key={city.value}
-                    value={city.value}
-                    className="relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-xs sm:text-sm outline-none focus:bg-gray-100 focus:text-gray-900"
-                  >
-                    {city.label}
-                  </SelectItem>
-                ))}
+                {resources?.cities &&
+                  resources.cities.map((city) => (
+                    <SelectItem
+                      key={city.id}
+                      value={city.id.toString()}
+                      className="relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-xs sm:text-sm outline-none focus:bg-gray-100 focus:text-gray-900"
+                    >
+                      {city.name}
+                    </SelectItem>
+                  ))}
               </SelectContent>
             </Select>
           </div>
@@ -386,11 +435,11 @@ export default function IssuesPage() {
                   </SelectItem>
                   {getAvailableDistricts().map((district) => (
                     <SelectItem
-                      key={district.value}
-                      value={district.value}
+                      key={district.id}
+                      value={district.id.toString()}
                       className="relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-xs sm:text-sm outline-none focus:bg-gray-100 focus:text-gray-900"
                     >
-                      {district.label}
+                      {district.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -503,6 +552,18 @@ export default function IssuesPage() {
                   {renderCalendar()}
                 </div>
               </div>
+
+              {(dateFrom || dateTo) && (
+                <div className="px-4 pb-2">
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    onClick={clearDateFilter}
+                  >
+                    Сбросить фильтр
+                  </Button>
+                </div>
+              )}
             </PopoverContent>
           </Popover>
         </div>
@@ -510,7 +571,9 @@ export default function IssuesPage() {
         <div className="flex flex-wrap gap-2 mt-2">
           {selectedCategory !== "all" && (
             <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100 flex gap-1 items-center">
-              Категория: {categories.find(c => c.value === selectedCategory)?.label || ""}
+              Категория:{" "}
+              {categories.find((c) => c.value === selectedCategory)?.label ||
+                ""}
               <Button
                 variant="ghost"
                 className="h-4 w-4 p-0 text-blue-800 hover:bg-transparent"
@@ -563,7 +626,12 @@ export default function IssuesPage() {
           )}
         </div>
 
-        <Tabs defaultValue="in_progress" value={currentTab} onValueChange={handleTabChange} className="w-full space-y-4 sm:space-y-6">
+        <Tabs
+          defaultValue="in_progress"
+          value={currentTab}
+          onValueChange={handleTabChange}
+          className="w-full space-y-4 sm:space-y-6"
+        >
           <TabsList className="grid w-full grid-cols-3 h-9 sm:h-10 items-center justify-center rounded-md bg-blue-50 p-1 text-gray-600">
             <TabsTrigger
               value="in_progress"
@@ -601,9 +669,11 @@ export default function IssuesPage() {
                       <div className="flex flex-col md:flex-row">
                         <div className="w-full md:w-1/3 relative min-h-[160px]">
                           <Image
-                            src={issue.photos && issue.photos.length > 0 
-                              ? issue.photos[0] 
-                              : "https://www.infpol.ru/upload/resize_cache/iblock/a7e/800_8000_1/a7e270408c44b2d442b7fe7570cc97be.jpg"}
+                            src={
+                              issue.photos && issue.photos.length > 0
+                                ? issue.photos[0]
+                                : "https://www.infpol.ru/upload/resize_cache/iblock/a7e/800_8000_1/a7e270408c44b2d442b7fe7570cc97be.jpg"
+                            }
                             alt={issue.title}
                             fill
                             unoptimized
@@ -631,18 +701,20 @@ export default function IssuesPage() {
                                         : "bg-green-100 text-green-800 hover:bg-green-100 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold"
                                     }
                                   >
-                                    {issue.status === "in_progress" 
-                                      ? "В работе" 
-                                      : issue.status === "in_review" 
-                                        ? "На проверке" 
-                                        : "Выполнено"}
+                                    {issue.status === "in_progress"
+                                      ? "В работе"
+                                      : issue.status === "in_review"
+                                      ? "На проверке"
+                                      : "Выполнено"}
                                   </Badge>
-                                  {issue.location && issue.location.city && issue.location.city.name && (
-                                    <Badge className="bg-purple-100 text-purple-800 hover:bg-purple-100 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold">
-                                      <FaMapMarkerAlt className="mr-1 h-2 w-2" />
-                                      {issue.location.city.name}
-                                    </Badge>
-                                  )}
+                                  {issue.location &&
+                                    issue.location.city &&
+                                    issue.location.city.name && (
+                                      <Badge className="bg-purple-100 text-purple-800 hover:bg-purple-100 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold">
+                                        <FaMapMarkerAlt className="mr-1 h-2 w-2" />
+                                        {issue.location.city.name}
+                                      </Badge>
+                                    )}
                                 </div>
                               </div>
                               <Link
@@ -691,7 +763,8 @@ export default function IssuesPage() {
                               <div className="flex items-center gap-1.5">
                                 <FaThumbsUp className="h-3 w-3 sm:h-4 sm:w-4 text-blue-500" />
                                 <span className="text-xs sm:text-sm text-gray-700 font-medium">
-                                  {likeCounts[issue.problem_id] || issue.likes.count}
+                                  {likeCounts[issue.problem_id] ||
+                                    issue.likes.count}
                                 </span>
                               </div>
                               <div className="flex items-center gap-1.5">
@@ -704,14 +777,22 @@ export default function IssuesPage() {
                             {isAuthenticated && (
                               <Button
                                 className={`w-full sm:w-auto h-8 rounded-md px-3 ${
-                                  likedIssues[issue.problem_id]
+                                  likedIssues[issue.problem_id] ||
+                                  issue.likes.liked_by_user
                                     ? "bg-blue-500 text-white hover:bg-blue-600"
                                     : "bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200"
                                 }`}
-                                onClick={() => handleLike(issue.problem_id.toString())}
+                                onClick={() =>
+                                  handleLike(issue.problem_id.toString())
+                                }
                               >
                                 <FaThumbsUp className="h-3 w-3 mr-1.5" />
-                                <span className="text-xs">Нравится</span>
+                                <span className="text-xs">
+                                  {likedIssues[issue.problem_id] ||
+                                  issue.likes.liked_by_user
+                                    ? "Лайк"
+                                    : "Нравится"}
+                                </span>
                               </Button>
                             )}
                           </CardFooter>
@@ -779,11 +860,11 @@ export default function IssuesPage() {
                     dateTo
                       ? "Попробуйте изменить параметры поиска"
                       : `В разделе "${
-                          currentTab === "in_progress" 
-                            ? "В работе" 
-                            : currentTab === "in_review" 
-                              ? "На проверке" 
-                              : "Выполнено"
+                          currentTab === "in_progress"
+                            ? "В работе"
+                            : currentTab === "in_review"
+                            ? "На проверке"
+                            : "Выполнено"
                         }" пока нет проблем`}
                   </p>
                   {isAuthenticated && (

@@ -1,4 +1,3 @@
-// src/components/comments/CommentList.tsx
 "use client";
 
 import { useEffect, useState } from "react";
@@ -40,10 +39,32 @@ export default function CommentList({ problemId }: CommentListProps) {
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [commentToDelete, setCommentToDelete] = useState<string | null>(null);
+  const [likedComments, setLikedComments] = useState<Record<string, boolean>>(
+    {}
+  );
+  const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
 
   useEffect(() => {
     dispatch(fetchComments(problemId));
   }, [dispatch, problemId]);
+
+  useEffect(() => {
+    // Initialize liked state and counts from fetched comments
+    if (comments && comments.length > 0) {
+      const initialLikedState: Record<string, boolean> = {};
+      const initialLikeCounts: Record<string, number> = {};
+
+      comments.forEach((comment) => {
+        if (comment.likes) {
+          initialLikedState[String(comment.id)] = comment.likes.liked_by_user;
+          initialLikeCounts[String(comment.id)] = comment.likes.count;
+        }
+      });
+
+      setLikedComments(initialLikedState);
+      setLikeCounts(initialLikeCounts);
+    }
+  }, [comments]);
 
   const handleEdit = (comment: Comment) => {
     if (comment && comment.id) {
@@ -68,9 +89,34 @@ export default function CommentList({ problemId }: CommentListProps) {
     }
   };
 
-  const handleLikeComment = (commentId: string) => {
+  const handleLikeComment = async (commentId: string) => {
     if (!user) return;
-    dispatch(likeComment(commentId));
+
+    // Optimistic update
+    setLikedComments((prev) => ({
+      ...prev,
+      [commentId]: !prev[commentId],
+    }));
+
+    setLikeCounts((prev) => ({
+      ...prev,
+      [commentId]: prev[commentId] + (likedComments[commentId] ? -1 : 1),
+    }));
+
+    try {
+      await dispatch(likeComment(commentId)).unwrap();
+    } catch (error) {
+      // Revert on error
+      setLikedComments((prev) => ({
+        ...prev,
+        [commentId]: !prev[commentId],
+      }));
+
+      setLikeCounts((prev) => ({
+        ...prev,
+        [commentId]: prev[commentId] + (likedComments[commentId] ? 1 : -1),
+      }));
+    }
   };
 
   if (isLoading) {
@@ -176,7 +222,7 @@ export default function CommentList({ problemId }: CommentListProps) {
                   variant="ghost"
                   size="sm"
                   className={`text-sm flex items-center gap-1 ${
-                    comment.likes?.liked_by_user
+                    likedComments[String(comment.id)]
                       ? "text-blue-600"
                       : "text-gray-500 hover:text-blue-600"
                   }`}
@@ -185,12 +231,18 @@ export default function CommentList({ problemId }: CommentListProps) {
                 >
                   <FaThumbsUp
                     className={`h-3 w-3 ${
-                      comment.likes?.liked_by_user ? "text-blue-600" : ""
+                      likedComments[String(comment.id)] ? "text-blue-600" : ""
                     }`}
                   />
                   <span>
-                    {comment.likes?.count || 0}{" "}
-                    {comment.likes?.count === 1 ? "Лайк" : "Лайков"}
+                    {likeCounts[String(comment.id)] ||
+                      comment.likes?.count ||
+                      0}{" "}
+                    {(likeCounts[String(comment.id)] ||
+                      comment.likes?.count ||
+                      0) === 1
+                      ? "Лайк"
+                      : "Лайков"}
                   </span>
                 </Button>
 

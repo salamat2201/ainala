@@ -462,7 +462,8 @@ export default function IssueDetailPage({
           >
             <CardHeader className="p-4 bg-gradient-to-r from-blue-50 to-white">
               <CardTitle className="text-lg font-semibold text-gray-900">
-                Комментарии
+                Комментарии{" "}
+                {issue.comments_count > 0 ? `(${issue.comments_count})` : ""}
               </CardTitle>
             </CardHeader>
             <CardContent className="p-4">
@@ -506,10 +507,10 @@ export default function IssueDetailPage({
                   <Button
                     onClick={handleLike}
                     variant="outline"
-                    className={`w-full justify-between border border-gray-200 bg-white ${
+                    className={`w-full justify-between border border-gray-200 ${
                       issue.likes?.liked_by_user
-                        ? "text-blue-600"
-                        : "text-gray-900"
+                        ? "bg-blue-50 text-blue-600"
+                        : "bg-white text-gray-900"
                     }`}
                   >
                     <span className="flex items-center">
@@ -520,9 +521,7 @@ export default function IssueDetailPage({
                             : "text-gray-500"
                         }`}
                       />
-                      {issue.likes?.liked_by_user
-                        ? "Вы поддержали"
-                        : "Поддержать"}
+                      {issue.likes?.liked_by_user ? "Лайк" : "Поддержать"}
                     </span>
                     <Badge
                       variant="secondary"
