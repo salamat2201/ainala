@@ -348,7 +348,7 @@ export default function IssuesPage() {
             <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
             <Input
               placeholder="Поиск проблем..."
-              className="pl-9 h-9 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-xs sm:text-sm"
+              className="pl-9 h-9 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-xs sm:text-sm !pl-[35px]"
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);

@@ -32,6 +32,7 @@ import CommentList from "@/components/comments/CommentList";
 import CommentForm from "@/components/comments/CommentForm";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
+import { Skeleton } from "@/components/ui/skeleton";
 
 mapboxgl.accessToken =
   "pk.eyJ1IjoibWVpcm1hbi1pcy1yZWF0b3IiLCJhIjoiY2x5NjVnajRtMDc0ZjJsc2F3N2Q0NDRzbSJ9.13Tc_KoZqw1j0Fo79Eo1iw";
@@ -121,8 +122,125 @@ export default function IssueDetailPage({
   if (isLoadingIssue) {
     return (
       <div className="container max-w-[1200px] px-[15px] mx-auto py-8">
-        <div className="flex justify-center items-center py-20">
-          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
+        <div className="mb-6">
+          <Skeleton className="h-10 w-32 mb-4" />
+          <Skeleton className="h-10 w-full max-w-xl mb-2" />
+          <div className="flex flex-wrap gap-2 mt-3">
+            <Skeleton className="h-6 w-24 rounded-full" />
+            <Skeleton className="h-6 w-20 rounded-full" />
+            <Skeleton className="h-6 w-32 rounded-full" />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2">
+            <Card className="border border-gray-200 rounded-lg bg-white shadow-sm overflow-hidden mb-6">
+              <CardHeader className="p-6">
+                <Skeleton className="h-7 w-48 mb-2" />
+              </CardHeader>
+              <CardContent className="p-6">
+                <Skeleton className="h-4 w-full mb-3" />
+                <Skeleton className="h-4 w-full mb-3" />
+                <Skeleton className="h-4 w-3/4 mb-6" />
+
+                <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <Skeleton className="h-4 w-20 mb-2" />
+                    <Skeleton className="h-5 w-32" />
+                  </div>
+                  <div>
+                    <Skeleton className="h-4 w-20 mb-2" />
+                    <Skeleton className="h-5 w-48" />
+                  </div>
+                  <div>
+                    <Skeleton className="h-4 w-20 mb-2" />
+                    <Skeleton className="h-5 w-36" />
+                  </div>
+                  <div>
+                    <Skeleton className="h-4 w-20 mb-2" />
+                    <Skeleton className="h-5 w-28" />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="border border-gray-200 rounded-lg bg-white shadow-sm overflow-hidden mb-6">
+              <CardHeader className="p-4">
+                <Skeleton className="h-6 w-40 mb-1" />
+              </CardHeader>
+              <CardContent className="p-4">
+                <Skeleton className="h-[300px] w-full rounded-md mb-3" />
+                <Skeleton className="h-5 w-2/3 mt-3" />
+              </CardContent>
+            </Card>
+
+            <div className="w-full mb-6">
+              <Skeleton className="h-10 w-full mb-4 rounded-md" />
+              <Card className="border border-gray-200 rounded-lg bg-white shadow-sm overflow-hidden">
+                <CardHeader className="p-4">
+                  <Skeleton className="h-6 w-48 mb-1" />
+                </CardHeader>
+                <CardContent className="p-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <Skeleton className="aspect-video rounded-md" />
+                    <Skeleton className="aspect-video rounded-md" />
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <Card className="border border-gray-200 rounded-lg bg-white shadow-sm overflow-hidden mb-6">
+              <CardHeader className="p-4">
+                <Skeleton className="h-6 w-32 mb-1" />
+              </CardHeader>
+              <CardContent className="p-4">
+                <Skeleton className="h-24 w-full rounded-lg mb-6" />
+                <Separator className="my-4" />
+                <div className="space-y-4">
+                  <div className="flex items-start space-x-4">
+                    <Skeleton className="h-10 w-10 rounded-full" />
+                    <div className="flex-1 space-y-2">
+                      <Skeleton className="h-5 w-32" />
+                      <Skeleton className="h-4 w-full" />
+                      <Skeleton className="h-4 w-3/4" />
+                    </div>
+                  </div>
+                  <div className="flex items-start space-x-4">
+                    <Skeleton className="h-10 w-10 rounded-full" />
+                    <div className="flex-1 space-y-2">
+                      <Skeleton className="h-5 w-40" />
+                      <Skeleton className="h-4 w-full" />
+                      <Skeleton className="h-4 w-1/2" />
+                    </div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div>
+            <Card className="border border-gray-200 rounded-lg bg-white shadow-sm overflow-hidden sticky top-20">
+              <CardHeader className="p-4">
+                <Skeleton className="h-6 w-24 mb-1" />
+              </CardHeader>
+              <CardContent className="p-4">
+                <div className="space-y-4">
+                  <div>
+                    <Skeleton className="h-4 w-40 mb-2" />
+                    <Skeleton className="h-10 w-full rounded-md" />
+                  </div>
+                  <div>
+                    <Skeleton className="h-4 w-48 mb-2" />
+                    <Skeleton className="h-10 w-full rounded-md" />
+                  </div>
+                  <div>
+                    <Skeleton className="h-4 w-56 mb-2" />
+                    <Skeleton className="h-10 w-full rounded-md" />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
         </div>
       </div>
     );
