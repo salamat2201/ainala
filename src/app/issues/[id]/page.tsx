@@ -1,6 +1,6 @@
 "use client";
 import React from "react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -34,6 +34,12 @@ import {
   fetchIssueComments,
 } from "@/features/issues/issuesSlice";
 import { formatDate, getStatusName, getCategoryName } from "@/lib/utils";
+import mapboxgl from "mapbox-gl";
+import "mapbox-gl/dist/mapbox-gl.css";
+
+// Mapbox token should be stored in environment variables in production
+mapboxgl.accessToken =
+  "pk.eyJ1IjoibWVpcm1hbi1pcy1yZWF0b3IiLCJhIjoiY2x5NjVnajRtMDc0ZjJsc2F3N2Q0NDRzbSJ9.13Tc_KoZqw1j0Fo79Eo1iw";
 
 export default function IssueDetailPage({
   params,
@@ -49,6 +55,9 @@ export default function IssueDetailPage({
   const { isAuthenticated } = useAppSelector((state) => state.auth);
   const [comment, setComment] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const mapContainer = useRef<HTMLDivElement>(null);
+  const map = useRef<mapboxgl.Map | null>(null);
+  const marker = useRef<mapboxgl.Marker | null>(null);
 
   useEffect(() => {
     if (issueId) {
@@ -56,6 +65,66 @@ export default function IssueDetailPage({
       dispatch(fetchIssueComments(issueId));
     }
   }, [dispatch, issueId]);
+
+  useEffect(() => {
+    if (currentIssue && mapContainer.current) {
+      // Extract issue data - handle both direct issue and wrapped data structure
+      const issue =
+        currentIssue.data ||
+        ("problem" in currentIssue ? currentIssue.problem : currentIssue);
+
+      // Check if location coordinates exist
+      if (
+        issue.location?.coordinates?.lat &&
+        issue.location?.coordinates?.lng
+      ) {
+        const lat = parseFloat(issue.location.coordinates.lat);
+        const lng = parseFloat(issue.location.coordinates.lng);
+
+        // Initialize map if it doesn't exist yet
+        if (!map.current) {
+          map.current = new mapboxgl.Map({
+            container: mapContainer.current,
+            style: "mapbox://styles/mapbox/streets-v11",
+            center: [lng, lat],
+            zoom: 14,
+          });
+
+          // Add navigation controls
+          map.current.addControl(new mapboxgl.NavigationControl(), "top-right");
+
+          // Add marker
+          marker.current = new mapboxgl.Marker({ color: "#3b82f6" })
+            .setLngLat([lng, lat])
+            .addTo(map.current);
+
+          // Add popup with address information
+          const popup = new mapboxgl.Popup({ offset: 25 })
+            .setLngLat([lng, lat])
+            .setHTML(
+              `<p>${issue.location.address || "Местоположение проблемы"}</p>`
+            )
+            .addTo(map.current);
+
+          marker.current.setPopup(popup);
+        } else {
+          // Update existing map and marker
+          map.current.setCenter([lng, lat]);
+          if (marker.current) {
+            marker.current.setLngLat([lng, lat]);
+          }
+        }
+      }
+    }
+
+    // Cleanup map when component unmounts
+    return () => {
+      if (map.current) {
+        map.current.remove();
+        map.current = null;
+      }
+    };
+  }, [currentIssue]);
 
   const handleLike = () => {
     if (isAuthenticated && issueId) {
@@ -141,6 +210,10 @@ export default function IssueDetailPage({
     ("problem" in currentIssue ? currentIssue.problem : currentIssue);
 
   const hasSolution = issue.status === "done" && issue.report;
+
+  // Check if location coordinates exist
+  const hasLocationData =
+    issue.location?.coordinates?.lat && issue.location?.coordinates?.lng;
 
   return (
     <div className="container max-w-[1200px] px-[15px] mx-auto py-8">
@@ -263,6 +336,28 @@ export default function IssueDetailPage({
               </div>
             </CardContent>
           </Card>
+
+          {hasLocationData && (
+            <Card className="border border-gray-200 rounded-lg bg-white shadow-sm overflow-hidden mb-6">
+              <CardHeader className="p-4 bg-gradient-to-r from-blue-50 to-white">
+                <CardTitle className="text-lg font-semibold text-gray-900">
+                  Расположение проблемы
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-4">
+                <div
+                  ref={mapContainer}
+                  className="h-[300px] w-full rounded-md"
+                ></div>
+                {issue.location?.address && (
+                  <p className="mt-3 text-sm text-gray-600">
+                    <FaMapMarkerAlt className="inline mr-2 text-blue-500" />
+                    {issue.location.address}
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          )}
 
           <Tabs defaultValue="photos" className="w-full mb-6">
             <TabsList className="grid w-full grid-cols-2 h-10 items-center justify-center rounded-md bg-gray-100 p-1 text-gray-500">
