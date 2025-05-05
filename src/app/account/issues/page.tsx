@@ -18,6 +18,7 @@ import {
   FaMapMarkerAlt,
   FaChevronLeft,
   FaChevronRight,
+  FaCheck,
 } from "react-icons/fa";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -65,8 +66,14 @@ import {
 } from "@/components/ui/popover";
 import { format } from "date-fns";
 import { ru } from "date-fns/locale";
-import { fetchUserIssues, deleteIssue } from "@/features/issues/issuesSlice";
-import { UserIssue } from "@/features/issues/types";
+import {
+  fetchUserIssues,
+  deleteIssue,
+  fetchProblemResources,
+  getIssueById,
+} from "@/features/issues/issuesSlice";
+import { UserIssue, ProblemResponse } from "@/features/issues/types";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface IssueItem {
   id: string;
@@ -88,11 +95,27 @@ interface IssueItem {
   comments?: number;
 }
 
+interface Moderator {
+  name: string;
+  surname: string | null;
+  email: string;
+  photo_url: string | null;
+  status: string;
+}
+
 export default function IssuesPage() {
   const dispatch = useAppDispatch();
   const { user } = useAppSelector((state) => state.auth);
-  const { userIssues, isLoadingIssues, isSubmitting, successMessage } =
-    useAppSelector((state) => state.issues);
+  const {
+    userIssues,
+    isLoadingIssues,
+    isSubmitting,
+    successMessage,
+    resources,
+    isLoadingResources,
+    currentIssue,
+    isLoadingIssue,
+  } = useAppSelector((state) => state.issues);
 
   const isAdmin = user?.role === "admin";
   const isModerator = user?.role === "moderator";
@@ -113,7 +136,7 @@ export default function IssuesPage() {
     null
   );
 
-  const [responsiblePerson, setResponsiblePerson] = useState("Tender");
+  const [responsiblePerson, setResponsiblePerson] = useState("");
   const [dueDate, setDueDate] = useState("Today");
   const [status, setStatus] = useState("In Progress");
   const [importance, setImportance] = useState("Medium");
@@ -132,7 +155,10 @@ export default function IssuesPage() {
 
   useEffect(() => {
     dispatch(fetchUserIssues());
-  }, [dispatch]);
+    if (!resources && !isLoadingResources) {
+      dispatch(fetchProblemResources());
+    }
+  }, [dispatch, resources, isLoadingResources]);
 
   useEffect(() => {
     if (successMessage && isSubmitting === false) {
@@ -216,11 +242,11 @@ export default function IssuesPage() {
         userId: issue.user_id.toString(),
         photo: issue.photos && issue.photos.length > 0 ? issue.photos[0] : "",
         city: issue.location?.city?.name || "",
-        district: "",
+        district: issue.location?.district?.name || "",
         likes: issue.likes?.count || 0,
         comments: issue.comments_count || 0,
         importance: "medium",
-        assignedTo: undefined,
+        assignedTo: issue.responsible,
         deadline: undefined,
         adminComment: undefined,
       }));
@@ -272,11 +298,16 @@ export default function IssuesPage() {
   const handleAcceptIssue = (issue: IssueItem) => {
     setSelectedIssue(issue);
     setIsAcceptModalOpen(true);
-    setResponsiblePerson("Tender");
+    setResponsiblePerson("");
     setDueDate("Today");
     setStatus("In Progress");
     setImportance("Medium");
     setAttachments([]);
+  };
+
+  const handleViewIssueDetails = (issueId: string) => {
+    dispatch(getIssueById(issueId));
+    setViewModalOpen(true);
   };
 
   const handleCompleteIssue = (issue: IssueItem) => {
@@ -513,12 +544,277 @@ export default function IssuesPage() {
     );
   };
 
+  const renderIssueDetailSkeleton = () => {
+    return (
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div>
+          <div className="mb-4">
+            <Skeleton className="h-7 w-36 mb-2" />
+            <Skeleton className="h-4 w-full mb-1" />
+            <Skeleton className="h-4 w-full mb-1" />
+            <Skeleton className="h-4 w-3/4" />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4 text-sm mb-4">
+            {[...Array(6)].map((_, i) => (
+              <div key={i}>
+                <Skeleton className="h-3 w-24 mb-1" />
+                <Skeleton className="h-5 w-32" />
+              </div>
+            ))}
+          </div>
+
+          <div className="mb-4">
+            <Skeleton className="h-7 w-64 mb-2" />
+            <Skeleton className="p-3 h-16 w-full rounded-md" />
+          </div>
+        </div>
+
+        <div>
+          <Skeleton className="h-7 w-32 mb-2" />
+          <Skeleton className="aspect-video w-full rounded-md mb-4" />
+
+          {issueToView?.status === "done" && (
+            <>
+              <Skeleton className="h-7 w-40 mb-2" />
+              <Skeleton className="aspect-video w-full rounded-md" />
+            </>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const renderIssueDetailContent = () => {
+    if (!currentIssue) return null;
+
+    let problem: ProblemResponse;
+
+    if ("problem" in currentIssue && currentIssue.problem) {
+      problem = currentIssue.problem as unknown as ProblemResponse;
+    } else if ("data" in currentIssue && currentIssue.data) {
+      problem = currentIssue.data;
+    } else {
+      problem = currentIssue as ProblemResponse;
+    }
+
+    return (
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div>
+          <div className="mb-4">
+            <h3 className="text-lg font-semibold mb-2">Описание</h3>
+            <p className="text-gray-700">{problem.description}</p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4 text-sm mb-4">
+            <div>
+              <p className="text-gray-500">Создано:</p>
+              <p className="font-medium flex items-center">
+                <FaCalendarAlt className="text-blue-500 mr-2" />
+                {formatDate(problem.created_at)}
+              </p>
+            </div>
+            {problem.location?.address && (
+              <div>
+                <p className="text-gray-500">Адрес:</p>
+                <p className="font-medium flex items-center">
+                  <FaMapMarkerAlt className="text-blue-500 mr-2" />
+                  {problem.location.address}
+                </p>
+              </div>
+            )}
+            <div>
+              <p className="text-gray-500">Автор:</p>
+              <p className="font-medium flex items-center">
+                <FaUser className="text-blue-500 mr-2" />
+                {problem.user && (
+                  <>
+                    {problem.user.name} {problem.user.surname || ""}
+                  </>
+                )}
+              </p>
+            </div>
+            {problem.status !== "pending" && problem.status !== "declined" && (
+              <div>
+                <p className="text-gray-500">Статус обработки:</p>
+                <p className="font-medium flex items-center">
+                  {problem.status === "done" ? (
+                    <FaCheck className="text-green-500 mr-2" />
+                  ) : (
+                    <FaClock className="text-yellow-500 mr-2" />
+                  )}
+                  {problem.status === "in_progress"
+                    ? "В работе"
+                    : problem.status === "in_review"
+                    ? "На проверке"
+                    : problem.status === "done"
+                    ? "Выполнено"
+                    : ""}
+                </p>
+              </div>
+            )}
+            {problem.category && (
+              <div>
+                <p className="text-gray-500">Категория:</p>
+                <p className="font-medium">{problem.category.name}</p>
+              </div>
+            )}
+            {problem.report?.moderator && (
+              <div>
+                <p className="text-gray-500">Ответственный:</p>
+                <p className="font-medium">
+                  {problem.report.moderator.name}{" "}
+                  {problem.report.moderator.surname || ""}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {problem.report?.description && (
+            <div className="mb-4">
+              <h3 className="text-lg font-semibold mb-2">
+                Комментарий к решению
+              </h3>
+              <div className="p-3 bg-gray-50 rounded-md">
+                <p>{problem.report.description}</p>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div>
+          <h3 className="text-lg font-semibold mb-2">Фотографии</h3>
+          {problem.photos && problem.photos.length > 0 ? (
+            <div className="grid grid-cols-1 gap-4">
+              {problem.photos.map((photo, index) => (
+                <div
+                  key={index}
+                  className="relative aspect-video rounded-md overflow-hidden border border-gray-200 shadow-sm"
+                >
+                  <Image
+                    src={photo}
+                    alt={`Фотография проблемы ${index + 1}`}
+                    fill
+                    className="object-cover"
+                  />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-4 bg-gray-50 rounded-md">
+              <p className="text-gray-500">Нет фотографий</p>
+            </div>
+          )}
+
+          {problem.status === "done" && problem.report && (
+            <>
+              <h3 className="text-lg font-semibold mt-4 mb-2">
+                Результат решения
+              </h3>
+              {problem.report.photos && problem.report.photos.length > 0 ? (
+                <div className="grid grid-cols-1 gap-4">
+                  {problem.report.photos.map((photo, index) => (
+                    <div
+                      key={index}
+                      className="relative aspect-video rounded-md overflow-hidden border border-gray-200 shadow-sm"
+                    >
+                      <Image
+                        src={photo}
+                        alt={`Результат решения ${index + 1}`}
+                        fill
+                        className="object-cover"
+                      />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-4 bg-gray-50 rounded-md">
+                  <p className="text-gray-500">Нет фотографий решения</p>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    );
+  };
+
   if (isLoadingIssues) {
     return (
       <div className="bg-gray-50 py-6">
         <div className="container max-w-[1200px] px-[15px] mx-auto">
-          <div className="flex justify-center items-center py-20">
-            <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
+          <div className="space-y-6">
+            <div className="flex justify-between">
+              <div>
+                <Skeleton className="h-8 w-64 mb-2" />
+                <Skeleton className="h-5 w-96" />
+              </div>
+              <Skeleton className="h-10 w-40" />
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-4">
+              <Skeleton className="h-10 w-full sm:w-3/4" />
+              <Skeleton className="h-10 w-full sm:w-1/4" />
+            </div>
+
+            <Skeleton className="h-10 w-full" />
+
+            <div className="space-y-4">
+              {[...Array(3)].map((_, i) => (
+                <Card
+                  key={i}
+                  className="border border-gray-200 rounded-lg bg-white shadow-sm"
+                >
+                  <CardHeader className="p-4">
+                    <div className="flex justify-between">
+                      <div>
+                        <Skeleton className="h-6 w-48 mb-2" />
+                        <div className="flex gap-2">
+                          <Skeleton className="h-5 w-20 rounded-full" />
+                          <Skeleton className="h-5 w-24 rounded-full" />
+                          <Skeleton className="h-5 w-32 rounded-full" />
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <Skeleton className="h-10 w-10 rounded-md" />
+                        <Skeleton className="h-10 w-10 rounded-md" />
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="p-4">
+                    <Skeleton className="h-4 w-full mb-1" />
+                    <Skeleton className="h-4 w-5/6 mb-1" />
+                    <Skeleton className="h-4 w-4/6 mb-4" />
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <Skeleton className="h-3 w-20 mb-1" />
+                        <Skeleton className="h-5 w-32" />
+                      </div>
+                      <div>
+                        <Skeleton className="h-3 w-20 mb-1" />
+                        <Skeleton className="h-5 w-32" />
+                      </div>
+                    </div>
+
+                    <div className="flex justify-between mt-4">
+                      <div className="flex gap-4">
+                        <div className="flex items-center gap-1">
+                          <Skeleton className="h-4 w-4" />
+                          <Skeleton className="h-4 w-8" />
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <Skeleton className="h-4 w-4" />
+                          <Skeleton className="h-4 w-8" />
+                        </div>
+                      </div>
+                      <Skeleton className="h-9 w-32" />
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+              <Skeleton className="h-10 w-64 mx-auto" />
+            </div>
           </div>
         </div>
       </div>
@@ -741,17 +1037,8 @@ export default function IssuesPage() {
                               {issue.city && (
                                 <Badge className="bg-purple-100 text-purple-800 hover:bg-purple-100 rounded-full px-2.5 py-0.5 text-xs font-semibold">
                                   <FaMapMarkerAlt className="mr-1 h-3 w-3 inline" />
-                                  {issue.city === "almaty"
-                                    ? "Алматы"
-                                    : issue.city === "astana"
-                                    ? "Астана"
-                                    : issue.city === "shymkent"
-                                    ? "Шымкент"
-                                    : issue.city === "karaganda"
-                                    ? "Караганда"
-                                    : issue.city === "aktobe"
-                                    ? "Актобе"
-                                    : issue.city}
+                                  {issue.city}
+                                  {issue.district && `, ${issue.district}`}
                                 </Badge>
                               )}
                             </div>
@@ -761,10 +1048,7 @@ export default function IssuesPage() {
                               size="icon"
                               variant="ghost"
                               className="h-10 w-10 rounded-md hover:bg-blue-50 hover:text-blue-600"
-                              onClick={() => {
-                                setIssueToView(issue);
-                                setViewModalOpen(true);
-                              }}
+                              onClick={() => handleViewIssueDetails(issue.id)}
                             >
                               <FaEye className="h-4 w-4" />
                             </Button>
@@ -965,14 +1249,11 @@ export default function IssuesPage() {
                     <SelectValue placeholder="Выберите ответственного" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="Tender">Tender</SelectItem>
-                    <SelectItem value="Дорожная служба">
-                      Дорожная служба
-                    </SelectItem>
-                    <SelectItem value="Служба освещения">
-                      Служба освещения
-                    </SelectItem>
-                    <SelectItem value="Служба уборки">Служба уборки</SelectItem>
+                    {resources?.moderators?.map((moderator: Moderator) => (
+                      <SelectItem key={moderator.email} value={moderator.email}>
+                        {moderator.name} {moderator.surname || ""}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -1055,6 +1336,7 @@ export default function IssuesPage() {
             <Button
               onClick={handleAcceptSubmit}
               className="bg-blue-500 text-white hover:bg-blue-600"
+              disabled={!responsiblePerson}
             >
               Подтвердить
             </Button>
@@ -1269,126 +1551,21 @@ export default function IssuesPage() {
         <DialogContent className="sm:max-w-4xl p-0 rounded-lg overflow-hidden shadow-lg">
           <DialogHeader className="p-6 bg-gradient-to-r from-blue-50 to-white">
             <DialogTitle className="text-xl font-bold text-gray-900">
-              {issueToView?.title}
+              {issueToView?.title || 
+                (currentIssue ? (
+                  currentIssue.problem ? 
+                    currentIssue.problem.title : 
+                    currentIssue.data ? 
+                      currentIssue.data.title : 
+                      currentIssue.title || "Детали проблемы"
+                ) : "Детали проблемы")}
             </DialogTitle>
           </DialogHeader>
 
           <div className="p-6 overflow-y-auto max-h-[80vh]">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
-                <div className="mb-4">
-                  <h3 className="text-lg font-semibold mb-2">Описание</h3>
-                  <p className="text-gray-700">{issueToView?.description}</p>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4 text-sm mb-4">
-                  <div>
-                    <p className="text-gray-500">Создано:</p>
-                    <p className="font-medium">
-                      {issueToView && formatDate(issueToView.createdAt)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-gray-500">Категория:</p>
-                    <p className="font-medium">
-                      {issueToView && getCategoryName(issueToView.category)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-gray-500">Статус:</p>
-                    <p className="font-medium">
-                      {issueToView && getStatusName(issueToView.status)}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-gray-500">Автор:</p>
-                    <p className="font-medium">{issueToView?.userName}</p>
-                  </div>
-                  {issueToView?.assignedTo && (
-                    <div>
-                      <p className="text-gray-500">Ответственный:</p>
-                      <p className="font-medium">{issueToView.assignedTo}</p>
-                    </div>
-                  )}
-                  {issueToView?.deadline && (
-                    <div>
-                      <p className="text-gray-500">Дедлайн:</p>
-                      <p className="font-medium">
-                        {formatDate(issueToView.deadline)}
-                      </p>
-                    </div>
-                  )}
-                  {issueToView?.city && (
-                    <div>
-                      <p className="text-gray-500">Город:</p>
-                      <p className="font-medium">
-                        {issueToView.city === "almaty"
-                          ? "Алматы"
-                          : issueToView.city === "astana"
-                          ? "Астана"
-                          : issueToView.city === "shymkent"
-                          ? "Шымкент"
-                          : issueToView.city === "karaganda"
-                          ? "Караганда"
-                          : issueToView.city === "aktobe"
-                          ? "Актобе"
-                          : issueToView.city}
-                      </p>
-                    </div>
-                  )}
-                  {issueToView?.district && (
-                    <div>
-                      <p className="text-gray-500">Район:</p>
-                      <p className="font-medium">{issueToView.district}</p>
-                    </div>
-                  )}
-                </div>
-
-                {issueToView?.adminComment && (
-                  <div className="mb-4">
-                    <h3 className="text-lg font-semibold mb-2">
-                      Комментарий администратора
-                    </h3>
-                    <div className="p-3 bg-gray-50 rounded-md">
-                      <p>{issueToView.adminComment}</p>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div>
-                <h3 className="text-lg font-semibold mb-2">Фотографии</h3>
-                <div className="grid grid-cols-1 gap-4">
-                  {issueToView?.photo && (
-                    <div className="relative aspect-video rounded-md overflow-hidden border border-gray-200 shadow-sm">
-                      <Image
-                        src={issueToView.photo}
-                        alt="Фотография проблемы"
-                        fill
-                        unoptimized
-                        className="object-cover"
-                      />
-                    </div>
-                  )}
-                  {issueToView?.status === "done" && (
-                    <>
-                      <h3 className="text-lg font-semibold mb-2">
-                        Результат решения
-                      </h3>
-                      <div className="relative aspect-video rounded-md overflow-hidden border border-gray-200 shadow-sm">
-                        <Image
-                          src="https://auto-dor.com.ua/wp-content/uploads/2019/11/remont-dorog.jpg"
-                          alt="Результат решения проблемы"
-                          fill
-                          unoptimized
-                          className="object-cover"
-                        />
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
+            {isLoadingIssue
+              ? renderIssueDetailSkeleton()
+              : renderIssueDetailContent()}
           </div>
 
           <DialogFooter className="p-6 bg-gray-50 border-t flex justify-end">
