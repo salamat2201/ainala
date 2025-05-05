@@ -84,9 +84,14 @@ export default function CommentList({ problemId }: CommentListProps) {
     );
   }
 
+  // Sort comments to show newest first
+  const sortedComments = [...comments].sort((a, b) => {
+    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+  });
+
   return (
     <div className="space-y-6">
-      {comments.map((comment) => (
+      {sortedComments.map((comment) => (
         <div
           key={comment.id}
           className="bg-gray-50 rounded-lg p-4 border border-gray-200"
@@ -103,14 +108,16 @@ export default function CommentList({ problemId }: CommentListProps) {
             <>
               <div className="flex items-start gap-3 mb-3">
                 <Avatar className="h-10 w-10 rounded-full overflow-hidden flex-shrink-0">
-                  {comment.user?.photo_url ? (
+                  {comment.user?.photo_url || comment.photo_url ? (
                     <AvatarImage
-                      src={comment.user.photo_url}
-                      alt={comment.user.name}
+                      src={comment.user?.photo_url || comment.photo_url}
+                      alt={comment.user?.name || (comment.name as string)}
                     />
                   ) : (
                     <AvatarFallback className="bg-blue-500 text-white">
-                      {comment.user?.name.charAt(0).toUpperCase() || "U"}
+                      {(comment.user?.name || (comment.name as string))
+                        .charAt(0)
+                        .toUpperCase() || "U"}
                     </AvatarFallback>
                   )}
                 </Avatar>
@@ -118,7 +125,11 @@ export default function CommentList({ problemId }: CommentListProps) {
                 <div className="flex-1">
                   <div className="flex justify-between">
                     <h4 className="font-medium text-gray-900">
-                      {comment.user?.name}
+                      {comment.user?.name || (comment.name as string)}
+                      {(comment.user?.surname || (comment.surname as string)) &&
+                        ` ${
+                          comment.user?.surname || (comment.surname as string)
+                        }`}
                     </h4>
                     <span className="text-xs text-gray-500">
                       {formatDate(comment.created_at)}
@@ -130,27 +141,29 @@ export default function CommentList({ problemId }: CommentListProps) {
                 </div>
               </div>
 
-              {user && comment.user && user.id === String(comment.user.id) && (
-                <div className="flex justify-end gap-2 mt-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-blue-600 hover:text-blue-800 h-8 w-8 p-0"
-                    onClick={() => handleEdit(comment)}
-                  >
-                    <FaEdit />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-red-600 hover:text-red-800 h-8 w-8 p-0"
-                    onClick={() => handleDelete(String(comment.id))}
-                    disabled={isSubmitting}
-                  >
-                    <FaTrash />
-                  </Button>
-                </div>
-              )}
+              {user &&
+                (user.id === String(comment.user_id) ||
+                  user.id === String(comment.user?.id)) && (
+                  <div className="flex justify-end gap-2 mt-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-blue-600 hover:text-blue-800 h-8 w-8 p-0"
+                      onClick={() => handleEdit(comment)}
+                    >
+                      <FaEdit />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-red-600 hover:text-red-800 h-8 w-8 p-0"
+                      onClick={() => handleDelete(String(comment.id))}
+                      disabled={isSubmitting}
+                    >
+                      <FaTrash />
+                    </Button>
+                  </div>
+                )}
             </>
           )}
         </div>

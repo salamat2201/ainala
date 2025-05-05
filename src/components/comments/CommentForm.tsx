@@ -1,3 +1,4 @@
+// src/components/comments/CommentForm.tsx
 "use client";
 
 import { useState, useEffect } from "react";
@@ -49,7 +50,7 @@ export default function CommentForm({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <Textarea
-        placeholder="Write your comment here..."
+        placeholder="Напишите комментарий..."
         value={text}
         onChange={(e) => setText(e.target.value)}
         className="w-full min-h-[100px] p-3 border border-gray-300 rounded-md"
@@ -63,7 +64,7 @@ export default function CommentForm({
             onClick={onCancel}
             disabled={isSubmitting}
           >
-            Cancel
+            Отмена
           </Button>
         )}
         <Button
@@ -75,11 +76,11 @@ export default function CommentForm({
         >
           {isSubmitting
             ? isEdit
-              ? "Updating..."
-              : "Posting..."
+              ? "Обновление..."
+              : "Отправка..."
             : isEdit
-            ? "Update Comment"
-            : "Post Comment"}
+            ? "Обновить"
+            : "Отправить"}
         </Button>
       </div>
     </form>
