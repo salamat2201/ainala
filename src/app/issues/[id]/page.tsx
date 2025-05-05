@@ -1,4 +1,5 @@
 "use client";
+
 import React from "react";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
@@ -26,7 +27,11 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAppDispatch, useAppSelector } from "@/lib/store";
-import { fetchPublicIssueById, likeIssue } from "@/features/issues/issuesSlice";
+import {
+  fetchPublicIssueById,
+  likeIssue,
+  updateIssueLikeStatus,
+} from "@/features/issues/issuesSlice";
 import { formatDate, getStatusName, getCategoryName } from "@/lib/utils";
 import CommentList from "@/components/comments/CommentList";
 import CommentForm from "@/components/comments/CommentForm";
@@ -52,12 +57,27 @@ export default function IssueDetailPage({
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
   const marker = useRef<mapboxgl.Marker | null>(null);
+  const commentsRef = useRef<HTMLDivElement>(null);
+
+  const [isLiked, setIsLiked] = useState(false);
+  const [likesCount, setLikesCount] = useState(0);
 
   useEffect(() => {
     if (issueId) {
       dispatch(fetchPublicIssueById(issueId));
     }
   }, [dispatch, issueId]);
+
+  useEffect(() => {
+    if (currentIssue) {
+      const issue =
+        currentIssue.data ||
+        ("problem" in currentIssue ? currentIssue.problem : currentIssue);
+
+      setIsLiked(issue.likes?.liked_by_user || false);
+      setLikesCount(issue.likes?.count || 0);
+    }
+  }, [currentIssue]);
 
   useEffect(() => {
     if (currentIssue && mapContainer.current) {
@@ -113,9 +133,29 @@ export default function IssueDetailPage({
 
   const handleLike = () => {
     if (isAuthenticated && issueId) {
+      const newLikedState = !isLiked;
+      const newLikesCount = isLiked ? likesCount - 1 : likesCount + 1;
+
+      setIsLiked(newLikedState);
+      setLikesCount(newLikesCount);
+
+      dispatch(
+        updateIssueLikeStatus({
+          issueId,
+          liked: newLikedState,
+          count: newLikesCount,
+        })
+      );
+
       dispatch(likeIssue(issueId));
     } else {
       router.push("/auth/login");
+    }
+  };
+
+  const scrollToComments = () => {
+    if (commentsRef.current) {
+      commentsRef.current.scrollIntoView({ behavior: "smooth" });
     }
   };
 
@@ -576,6 +616,7 @@ export default function IssueDetailPage({
 
           <Card
             className="border border-gray-200 rounded-lg bg-white shadow-sm overflow-hidden mb-6"
+            ref={commentsRef}
             data-section="comments"
           >
             <CardHeader className="p-4 bg-gradient-to-r from-blue-50 to-white">
@@ -625,51 +666,47 @@ export default function IssueDetailPage({
                   <Button
                     onClick={handleLike}
                     variant="outline"
-                    className={`w-full justify-between border border-gray-200 ${
-                      issue.likes?.liked_by_user
-                        ? "bg-blue-50 text-blue-600"
-                        : "bg-white text-gray-900"
+                    className={`w-auto px-4 flex items-center justify-between border border-gray-200 transition-all duration-300 ${
+                      isLiked
+                        ? "hover:bg-blue-500 hover:text-white bg-blue-500 text-white"
+                        : "hover:bg-white hover:text-gray-900 bg-white text-gray-900"
                     }`}
                   >
                     <span className="flex items-center">
                       <FaThumbsUp
-                        className={`mr-2 ${
-                          issue.likes?.liked_by_user
-                            ? "text-blue-600"
-                            : "text-gray-500"
+                        className={`mr-2 transition-colors duration-300 ${
+                          isLiked ? "text-white" : "text-gray-500"
                         }`}
                       />
-                      {issue.likes?.liked_by_user ? "Лайк" : "Поддержать"}
+                      {isLiked ? "Лайк" : "Поддержать"}
                     </span>
                     <Badge
                       variant="secondary"
-                      className="ml-auto bg-gray-100 hover:bg-gray-100"
+                      className={`ml-2 transition-colors duration-300 ${
+                        isLiked
+                          ? "bg-gray-100 !bg-blue-400 text-white"
+                          : "bg-gray-100 !bg-gray-600"
+                      }`}
                     >
-                      {issue.likes?.count || 0}
+                      {likesCount}
                     </Badge>
                   </Button>
                 </div>
 
                 <div>
-                  <p className="text-gray-500 text-sm mb-2">
-                    Добавить комментарий:
-                  </p>
+                  <p className="text-gray-500 text-sm mb-2">Комментарии:</p>
                   <Button
                     variant="outline"
-                    className="w-full justify-between border border-gray-200 bg-white text-gray-900"
-                    onClick={() => {
-                      document
-                        .querySelector('[data-section="comments"]')
-                        ?.scrollIntoView({ behavior: "smooth" });
-                    }}
+                    className="w-auto px-4 justify-between border border-gray-200 bg-white text-gray-900 hover:bg-gray-50"
+                    onClick={scrollToComments}
                   >
                     <span className="flex items-center">
                       <FaComment className="mr-2 text-gray-500" />
-                      Комментировать
+                      Комментарии
                     </span>
                     <Badge
                       variant="secondary"
-                      className="ml-auto bg-gray-100 hover:bg-gray-100"
+                      className="ml-2 bg-gray-100 hover:bg-gray-100 !bg-gray-500"
                     >
                       {issue.comments_count || 0}
                     </Badge>

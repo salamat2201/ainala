@@ -1,9 +1,9 @@
 // src/features/comments/commentsSlice.ts
-import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
+import { createSlice, createAsyncThunk, createAction } from "@reduxjs/toolkit";
 import * as commentsService from "./commentsService";
 
 export interface Comment {
-  id: number;
+  id: number | string;
   problem_id: number;
   user_id: number;
   text: string;
@@ -12,13 +12,15 @@ export interface Comment {
   user?: {
     id: number;
     name: string;
-    email: string;
-    photo_url: string | null;
+    email?: string;
+    surname?: string;
+    photo_url?: string | null;
   };
   likes?: {
     liked_by_user: boolean;
     count: number;
   };
+  isOptimistic?: boolean;
 }
 
 interface CommentsState {
@@ -36,6 +38,17 @@ const initialState: CommentsState = {
   error: null,
   success: false,
 };
+
+export const addOptimisticComment = createAction<{
+  problem_id: number;
+  text: string;
+  user: {
+    id: number;
+    name: string;
+    surname?: string;
+    photo_url?: string | null;
+  };
+}>("comments/addOptimisticComment");
 
 export const fetchComments = createAsyncThunk(
   "comments/fetchComments",
@@ -113,6 +126,28 @@ const commentsSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
+      .addCase(addOptimisticComment, (state, action) => {
+        const { problem_id, text, user } = action.payload;
+        const tempId = `temp-${Date.now()}`;
+
+        const optimisticComment: Comment = {
+          id: tempId,
+          problem_id,
+          user_id: user.id,
+          text,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+          user: {
+            id: user.id,
+            name: user.name,
+            surname: user.surname || "",
+            photo_url: user.photo_url || null,
+          },
+          isOptimistic: true,
+        };
+
+        state.items.unshift(optimisticComment);
+      })
       .addCase(fetchComments.pending, (state) => {
         state.isLoading = true;
         state.error = null;
@@ -133,11 +168,25 @@ const commentsSlice = createSlice({
       .addCase(addComment.fulfilled, (state, action) => {
         state.isSubmitting = false;
         state.success = true;
-        state.items.unshift(action.payload);
+
+        // Находим и заменяем оптимистичный комментарий на реальный
+        const optimisticIndex = state.items.findIndex(
+          (comment) =>
+            comment.isOptimistic && comment.text === action.meta.arg.text
+        );
+
+        if (optimisticIndex !== -1) {
+          state.items[optimisticIndex] = action.payload;
+        } else {
+          state.items.unshift(action.payload);
+        }
       })
       .addCase(addComment.rejected, (state, action) => {
         state.isSubmitting = false;
         state.error = action.payload as string;
+
+        // Удаляем оптимистичные комментарии в случае ошибки
+        state.items = state.items.filter((comment) => !comment.isOptimistic);
       })
       .addCase(editComment.pending, (state) => {
         state.isSubmitting = true;

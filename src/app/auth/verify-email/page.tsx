@@ -42,18 +42,15 @@ export default function VerifyEmailPage() {
   const handleResendCode = async () => {
     setResending(true);
     try {
-      // In a real application, you would call an API to resend the code
       await new Promise((resolve) => setTimeout(resolve, 1000));
-    } catch (error) {
-      console.error("Failed to resend code:", error);
     } finally {
       setResending(false);
     }
   };
 
   return (
-    <div className="container flex items-center justify-center min-h-[calc(100vh-64px)]">
-      <Card className="mx-auto max-w-md w-full border border-gray-200 rounded-lg bg-white shadow-sm">
+    <div className="flex items-center justify-center p-4 pt-[100px]">
+      <Card className="max-w-md w-full border border-gray-200 rounded-lg bg-white shadow-sm">
         <CardHeader className="space-y-1 p-6">
           <CardTitle className="text-2xl font-bold text-gray-900">
             Подтверждение email
@@ -103,17 +100,7 @@ export default function VerifyEmailPage() {
               {typeof error === "string" ? error : "Неверный код подтверждения"}
             </div>
           )}
-          <div className="text-sm text-center text-gray-500">
-            Не получили код?{" "}
-            <Button
-              variant="link"
-              className="p-0 h-auto text-blue-500 underline"
-              onClick={handleResendCode}
-              disabled={resending}
-            >
-              {resending ? "Отправка..." : "Отправить снова"}
-            </Button>
-          </div>
+          
         </CardContent>
         <CardFooter className="flex flex-col space-y-4 p-6 pt-0">
           <Link href="/auth/login" className="w-full">

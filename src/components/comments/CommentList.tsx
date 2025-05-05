@@ -1,17 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useAppDispatch, useAppSelector } from "@/lib/store";
 import {
   fetchComments,
   removeComment,
-  Comment,
-  likeComment,
 } from "@/features/comments/commentsSlice";
 import { formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { FaEdit, FaTrash, FaThumbsUp } from "react-icons/fa";
+import { FaEdit, FaTrash } from "react-icons/fa";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Skeleton } from "@/components/ui/skeleton";
 import CommentForm from "./CommentForm";
 import {
   AlertDialog,
@@ -23,6 +22,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useState } from "react";
+import { Comment } from "@/features/comments/commentsSlice";
 
 interface CommentListProps {
   problemId: string;
@@ -39,32 +40,10 @@ export default function CommentList({ problemId }: CommentListProps) {
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [commentToDelete, setCommentToDelete] = useState<string | null>(null);
-  const [likedComments, setLikedComments] = useState<Record<string, boolean>>(
-    {}
-  );
-  const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
 
   useEffect(() => {
     dispatch(fetchComments(problemId));
   }, [dispatch, problemId]);
-
-  useEffect(() => {
-    // Initialize liked state and counts from fetched comments
-    if (comments && comments.length > 0) {
-      const initialLikedState: Record<string, boolean> = {};
-      const initialLikeCounts: Record<string, number> = {};
-
-      comments.forEach((comment) => {
-        if (comment.likes) {
-          initialLikedState[String(comment.id)] = comment.likes.liked_by_user;
-          initialLikeCounts[String(comment.id)] = comment.likes.count;
-        }
-      });
-
-      setLikedComments(initialLikedState);
-      setLikeCounts(initialLikeCounts);
-    }
-  }, [comments]);
 
   const handleEdit = (comment: Comment) => {
     if (comment && comment.id) {
@@ -89,70 +68,60 @@ export default function CommentList({ problemId }: CommentListProps) {
     }
   };
 
-  const handleLikeComment = async (commentId: string) => {
-    if (!user) return;
-
-    // Optimistic update
-    setLikedComments((prev) => ({
-      ...prev,
-      [commentId]: !prev[commentId],
-    }));
-
-    setLikeCounts((prev) => ({
-      ...prev,
-      [commentId]: prev[commentId] + (likedComments[commentId] ? -1 : 1),
-    }));
-
-    try {
-      await dispatch(likeComment(commentId)).unwrap();
-    } catch (error) {
-      // Revert on error
-      setLikedComments((prev) => ({
-        ...prev,
-        [commentId]: !prev[commentId],
-      }));
-
-      setLikeCounts((prev) => ({
-        ...prev,
-        [commentId]: prev[commentId] + (likedComments[commentId] ? 1 : -1),
-      }));
-    }
-  };
-
   if (isLoading) {
     return (
-      <div className="flex justify-center py-8">
-        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-blue-500"></div>
+      <div className="h-[400px] overflow-y-auto pr-2">
+        <div className="space-y-6">
+          {[1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="bg-gray-50 rounded-lg p-4 border border-gray-200"
+            >
+              <div className="flex items-start gap-3 mb-3">
+                <Skeleton className="h-10 w-10 rounded-full flex-shrink-0" />
+
+                <div className="flex-1">
+                  <div className="flex justify-between mb-2">
+                    <Skeleton className="h-5 w-32" />
+                    <Skeleton className="h-4 w-20" />
+                  </div>
+                  <Skeleton className="h-4 w-full mb-2" />
+                  <Skeleton className="h-4 w-4/5 mb-2" />
+                  <Skeleton className="h-4 w-2/3" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
 
   if (!comments.length) {
     return (
-      <div className="text-center py-8 bg-gray-50 rounded-lg">
-        <p className="text-gray-500">
-          Пока нет комментариев. Будьте первым, кто оставит комментарий!
-        </p>
+      <div className="h-[400px] overflow-y-auto flex items-center justify-center">
+        <div className="text-center py-8 bg-gray-50 rounded-lg w-full">
+          <p className="text-gray-500">
+            Пока нет комментариев. Будьте первым, кто оставит комментарий!
+          </p>
+        </div>
       </div>
     );
   }
 
-  // Sort comments to show newest first
   const sortedComments = [...comments].sort((a, b) => {
     return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
   });
 
   const isOwnerOf = (comment: Comment) => {
     if (!user) return false;
-
     const commentUserId = String(comment.user_id);
     const currentUserId = user.id;
-
     return commentUserId === currentUserId;
   };
 
   return (
-    <div className="space-y-6">
+    <div className="h-[400px] overflow-y-auto pr-2 space-y-6">
       {sortedComments.map((comment) => (
         <div
           key={comment.id}
@@ -217,57 +186,27 @@ export default function CommentList({ problemId }: CommentListProps) {
                 </div>
               </div>
 
-              <div className="flex justify-between items-center mt-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className={`text-sm flex items-center gap-1 ${
-                    likedComments[String(comment.id)]
-                      ? "text-blue-600"
-                      : "text-gray-500 hover:text-blue-600"
-                  }`}
-                  onClick={() => handleLikeComment(String(comment.id))}
-                  disabled={!user}
-                >
-                  <FaThumbsUp
-                    className={`h-3 w-3 ${
-                      likedComments[String(comment.id)] ? "text-blue-600" : ""
-                    }`}
-                  />
-                  <span>
-                    {likeCounts[String(comment.id)] ||
-                      comment.likes?.count ||
-                      0}{" "}
-                    {(likeCounts[String(comment.id)] ||
-                      comment.likes?.count ||
-                      0) === 1
-                      ? "Лайк"
-                      : "Лайков"}
-                  </span>
-                </Button>
-
-                {isOwnerOf(comment) && (
-                  <div className="flex gap-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-blue-600 hover:text-blue-800 h-8 w-8 p-0"
-                      onClick={() => handleEdit(comment)}
-                    >
-                      <FaEdit />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-red-600 hover:text-red-800 h-8 w-8 p-0"
-                      onClick={() => handleDelete(String(comment.id))}
-                      disabled={isSubmitting}
-                    >
-                      <FaTrash />
-                    </Button>
-                  </div>
-                )}
-              </div>
+              {isOwnerOf(comment) && (
+                <div className="flex justify-end gap-2 mt-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-blue-600 hover:text-blue-800 h-8 w-8 p-0"
+                    onClick={() => handleEdit(comment)}
+                  >
+                    <FaEdit />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-red-600 hover:text-red-800 h-8 w-8 p-0"
+                    onClick={() => handleDelete(String(comment.id))}
+                    disabled={isSubmitting}
+                  >
+                    <FaTrash />
+                  </Button>
+                </div>
+              )}
             </>
           )}
         </div>

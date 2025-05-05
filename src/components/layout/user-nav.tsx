@@ -1,3 +1,4 @@
+// src/components/layout/user-nav.tsx
 "use client";
 import { useAppSelector } from "@/lib/store";
 import Link from "next/link";
@@ -48,9 +49,12 @@ export function UserNav({ onMenuOpen }: UserNavProps) {
       >
         {isMobile && (
           <Avatar className="h-8 w-8 relative flex shrink-0 overflow-hidden rounded-full">
-            <AvatarImage src={user?.avatar} alt={user?.name} />
+            <AvatarImage
+              src={user?.photo_url || undefined}
+              alt={user?.name || "User"}
+            />
             <AvatarFallback className="bg-blue-500 text-white flex h-full w-full items-center justify-center">
-              {user?.name?.charAt(0)?.toUpperCase()}
+              {user?.name?.charAt(0)?.toUpperCase() || "U"}
             </AvatarFallback>
           </Avatar>
         )}
@@ -62,9 +66,12 @@ export function UserNav({ onMenuOpen }: UserNavProps) {
           <DropdownMenuTrigger asChild>
             <Button className="relative h-8 w-8 rounded-full bg-transparent hover:bg-gray-100">
               <Avatar className="h-8 w-8 relative flex shrink-0 overflow-hidden rounded-full">
-                <AvatarImage src={user?.avatar} alt={user?.name} />
+                <AvatarImage
+                  src={user?.photo_url || undefined}
+                  alt={user?.name || "User"}
+                />
                 <AvatarFallback className="bg-blue-500 text-white flex h-full w-full items-center justify-center">
-                  {user?.name?.charAt(0)?.toUpperCase()}
+                  {user?.name?.charAt(0)?.toUpperCase() || "U"}
                 </AvatarFallback>
               </Avatar>
             </Button>

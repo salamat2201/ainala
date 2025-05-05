@@ -31,6 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useAppSelector, useAppDispatch } from "@/lib/store";
 import {
   formatDate,
@@ -110,7 +111,6 @@ export default function IssuesPage() {
       setIssues(response.data);
       setTotalPages(response.meta.last_page);
 
-      // Initialize like counts from fetched data
       const initialLikeCounts: Record<string, number> = {};
       const initialLikedStatus: Record<string, boolean> = {};
 
@@ -156,7 +156,6 @@ export default function IssuesPage() {
     }
 
     try {
-      // Toggle liked state locally for immediate feedback
       setLikedIssues((prev) => ({
         ...prev,
         [issueId]: !prev[issueId],
@@ -167,10 +166,8 @@ export default function IssuesPage() {
         [issueId]: prev[issueId] + (likedIssues[issueId] ? -1 : 1),
       }));
 
-      // Call API to update like status
       await dispatch(likeIssue(issueId)).unwrap();
     } catch (error) {
-      // Revert local changes if API call fails
       setLikedIssues((prev) => ({
         ...prev,
         [issueId]: !prev[issueId],
@@ -214,14 +211,11 @@ export default function IssuesPage() {
       setDateFrom(date);
       setDateRange("to");
 
-      // If to date exists and is before the selected from date, clear it
       if (dateTo && date > dateTo) {
         setDateTo(undefined);
       }
     } else {
-      // Ensure to date is not before from date
       if (dateFrom && date < dateFrom) {
-        // Set the to date same as the from date
         setDateTo(dateFrom);
       } else {
         setDateTo(date);
@@ -263,14 +257,12 @@ export default function IssuesPage() {
     for (let day = 1; day <= daysInMonth; day++) {
       const dayDate = new Date(year, month, day);
 
-      // Check if date is in selected range
       const isInRange =
         dateFrom &&
         dateTo &&
         dayDate >= new Date(dateFrom.setHours(0, 0, 0, 0)) &&
         dayDate <= new Date(dateTo.setHours(23, 59, 59, 999));
 
-      // Check if date is start or end date
       const isSelectedFrom =
         dateFrom &&
         day === dateFrom.getDate() &&
@@ -330,6 +322,87 @@ export default function IssuesPage() {
         { value: "public_transport", label: "Общественный транспорт" },
         { value: "other", label: "Другое" },
       ];
+
+  const renderSkeletonCards = () => {
+    return Array(3)
+      .fill(0)
+      .map((_, index) => (
+        <Card
+          key={`skeleton-${index}`}
+          className="border border-gray-200 rounded-lg bg-white shadow-sm"
+        >
+          <div className="flex flex-col md:flex-row">
+            <div className="w-full md:w-1/3 relative min-h-[160px]">
+              <Skeleton className="h-full w-full absolute" />
+            </div>
+
+            <div className="w-full md:w-2/3">
+              <CardHeader className="p-3 sm:p-4">
+                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+                  <div className="w-full sm:w-3/4">
+                    <Skeleton className="h-6 w-3/4 mb-2" />
+                    <div className="flex flex-wrap gap-1.5 sm:gap-2 mt-1.5">
+                      <Skeleton className="h-5 w-20 rounded-full" />
+                      <Skeleton className="h-5 w-24 rounded-full" />
+                      <Skeleton className="h-5 w-16 rounded-full" />
+                    </div>
+                  </div>
+                  <Skeleton className="h-9 w-full sm:w-24" />
+                </div>
+              </CardHeader>
+              <CardContent className="px-3 sm:px-4 py-0">
+                <Skeleton className="h-4 w-full mb-1" />
+                <Skeleton className="h-4 w-5/6 mb-1" />
+                <Skeleton className="h-4 w-4/6 mb-4" />
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4">
+                  <div>
+                    <Skeleton className="h-3 w-16 mb-1" />
+                    <Skeleton className="h-4 w-24" />
+                  </div>
+                  <div>
+                    <Skeleton className="h-3 w-16 mb-1" />
+                    <Skeleton className="h-4 w-24" />
+                  </div>
+                  <div>
+                    <Skeleton className="h-3 w-16 mb-1" />
+                    <Skeleton className="h-4 w-24" />
+                  </div>
+                </div>
+              </CardContent>
+              <CardFooter className="px-3 sm:px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-t border-gray-100 mt-3">
+                <div className="flex items-center gap-4 sm:gap-6">
+                  <div className="flex items-center gap-1.5">
+                    <Skeleton className="h-4 w-4" />
+                    <Skeleton className="h-4 w-6" />
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Skeleton className="h-4 w-4" />
+                    <Skeleton className="h-4 w-6" />
+                  </div>
+                </div>
+                <Skeleton className="h-8 w-full sm:w-24" />
+              </CardFooter>
+            </div>
+          </div>
+        </Card>
+      ));
+  };
+
+  const renderSkeletonPagination = () => {
+    return (
+      <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2 mt-4 sm:mt-6">
+        <Skeleton className="h-9 w-16" />
+        <div className="flex items-center gap-1">
+          {Array(3)
+            .fill(0)
+            .map((_, i) => (
+              <Skeleton key={`page-${i}`} className="h-8 w-8 rounded-md" />
+            ))}
+        </div>
+        <Skeleton className="h-9 w-16" />
+      </div>
+    );
+  };
 
   return (
     <div className="w-full py-6 sm:py-8">
@@ -656,9 +729,10 @@ export default function IssuesPage() {
           {["in_progress", "in_review", "done"].map((status) => (
             <TabsContent key={status} value={status} className="space-y-4">
               {isLoading ? (
-                <div className="flex justify-center items-center py-20">
-                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
-                </div>
+                <>
+                  {renderSkeletonCards()}
+                  {renderSkeletonPagination()}
+                </>
               ) : issues.length > 0 ? (
                 <>
                   {issues.map((issue) => (

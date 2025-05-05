@@ -72,10 +72,15 @@ export const loginUser = createAsyncThunk(
   "auth/login",
   async (
     credentials: { email: string; password: string },
-    { rejectWithValue }
+    { rejectWithValue, dispatch }
   ) => {
     try {
-      return await authService.login(credentials);
+      const response = await authService.login(credentials);
+      // Automatically fetch user data after successful login
+      if (response.token) {
+        dispatch(fetchUserData());
+      }
+      return response;
     } catch (error: unknown) {
       if (
         error &&
@@ -240,6 +245,19 @@ const authSlice = createSlice({
       state.isLoading = false;
       state.isAuthenticated = true;
       state.token = action.payload.token;
+
+      // If the response contains user data, update it immediately
+      if (action.payload.user) {
+        state.user = {
+          id: action.payload.user.id || "",
+          name: action.payload.user.name,
+          surname: action.payload.user.surname,
+          email: action.payload.user.email,
+          role: action.payload.user.role as UserRole,
+          photo_url: action.payload.user.photo_url,
+        };
+      }
+      // Note: If no user data, fetchUserData is already dispatched in the loginUser thunk
     });
     builder.addCase(loginUser.rejected, (state, action) => {
       state.isLoading = false;

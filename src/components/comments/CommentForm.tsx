@@ -5,7 +5,12 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAppDispatch, useAppSelector } from "@/lib/store";
-import { addComment, editComment, resetCommentState } from "@/features/comments/commentsSlice";
+import {
+  addComment,
+  editComment,
+  resetCommentState,
+  addOptimisticComment,
+} from "@/features/comments/commentsSlice";
 
 interface CommentFormProps {
   problemId: string;
@@ -23,15 +28,21 @@ export default function CommentForm({
   isEdit = false,
 }: CommentFormProps) {
   const [text, setText] = useState(initialValue);
+  const [localSubmitting, setLocalSubmitting] = useState(false);
   const dispatch = useAppDispatch();
   const { isSubmitting, success } = useAppSelector((state) => state.comments);
+  const { user } = useAppSelector((state) => state.auth);
 
   useEffect(() => {
     if (success && !isSubmitting) {
-      setText("");
-      if (onCancel && isEdit) {
+      if (!isEdit) {
+        setText("");
+      }
+
+      if (isEdit && onCancel) {
         onCancel();
       }
+
       dispatch(resetCommentState());
     }
   }, [success, isSubmitting, dispatch, onCancel, isEdit]);
@@ -40,10 +51,32 @@ export default function CommentForm({
     e.preventDefault();
     if (!text.trim()) return;
 
-    if (isEdit && commentId) {
-      await dispatch(editComment({ id: commentId, text }));
-    } else {
-      await dispatch(addComment({ problem_id: parseInt(problemId), text }));
+    setLocalSubmitting(true);
+
+    try {
+      if (isEdit && commentId) {
+        await dispatch(editComment({ id: commentId, text }));
+      } else {
+        if (user) {
+          // Добавляем оптимистичный комментарий сразу в интерфейс
+          dispatch(
+            addOptimisticComment({
+              problem_id: parseInt(problemId),
+              text,
+              user: {
+                id: user.id,
+                name: user.name,
+                surname: user.surname,
+                photo_url: user.photo_url,
+              },
+            })
+          );
+        }
+
+        await dispatch(addComment({ problem_id: parseInt(problemId), text }));
+      }
+    } finally {
+      setLocalSubmitting(false);
     }
   };
 
@@ -54,7 +87,7 @@ export default function CommentForm({
         value={text}
         onChange={(e) => setText(e.target.value)}
         className="w-full min-h-[100px] p-3 border border-gray-300 rounded-md"
-        disabled={isSubmitting}
+        disabled={localSubmitting}
       />
       <div className="flex justify-end space-x-2">
         {isEdit && onCancel && (
@@ -62,19 +95,21 @@ export default function CommentForm({
             type="button"
             variant="outline"
             onClick={onCancel}
-            disabled={isSubmitting}
+            disabled={localSubmitting}
           >
             Отмена
           </Button>
         )}
         <Button
           type="submit"
-          disabled={isSubmitting || !text.trim()}
+          disabled={localSubmitting || !text.trim()}
           className={`${
-            isEdit ? "bg-yellow-500 hover:bg-yellow-600" : "bg-blue-500 hover:bg-blue-600"
+            isEdit
+              ? "bg-yellow-500 hover:bg-yellow-600"
+              : "bg-blue-500 hover:bg-blue-600"
           } text-white`}
         >
-          {isSubmitting
+          {localSubmitting
             ? isEdit
               ? "Обновление..."
               : "Отправка..."

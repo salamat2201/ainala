@@ -53,6 +53,7 @@ export const useAuth = () => {
   const login = useCallback(
     async (credentials: { email: string; password: string }) => {
       try {
+        // The login thunk will automatically fetch user data after successful login
         await dispatch(loginUser(credentials)).unwrap();
         router.push("/account");
         return true;

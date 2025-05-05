@@ -2,6 +2,7 @@ import {
   createSlice,
   createAsyncThunk,
   createSelector,
+  createAction,
 } from "@reduxjs/toolkit";
 import * as issuesService from "./issuesService";
 import {
@@ -30,6 +31,12 @@ const initialState: IssuesState = {
   comments: [],
   isLoadingComments: false,
 };
+
+export const updateIssueLikeStatus = createAction<{
+  issueId: string;
+  liked: boolean;
+  count: number;
+}>("issues/updateIssueLikeStatus");
 
 export const fetchProblemResources = createAsyncThunk(
   "issues/fetchResources",
@@ -330,257 +337,290 @@ const issuesSlice = createSlice({
     },
   },
   extraReducers: (builder) => {
-    builder.addCase(fetchProblemResources.pending, (state) => {
-      state.isLoadingResources = true;
-      state.error = null;
-    });
-    builder.addCase(fetchProblemResources.fulfilled, (state, action) => {
-      state.isLoadingResources = false;
-      state.resources = action.payload;
-    });
-    builder.addCase(fetchProblemResources.rejected, (state, action) => {
-      state.isLoadingResources = false;
-      state.error = action.payload as string;
-    });
+    builder
+      .addCase(updateIssueLikeStatus, (state, action) => {
+        const { issueId, liked, count } = action.payload;
+        const likeStatus = { liked_by_user: liked, count };
 
-    builder.addCase(createIssue.pending, (state) => {
-      state.isSubmitting = true;
-      state.error = null;
-      state.successMessage = null;
-    });
-    builder.addCase(createIssue.fulfilled, (state, action) => {
-      state.isSubmitting = false;
-      state.successMessage = action.payload.message;
-    });
-    builder.addCase(createIssue.rejected, (state, action) => {
-      state.isSubmitting = false;
-      state.error = action.payload as string;
-    });
+        if (state.currentIssue) {
+          if ("data" in state.currentIssue && state.currentIssue.data) {
+            if (state.currentIssue.data.problem_id?.toString() === issueId) {
+              state.currentIssue.data.likes = likeStatus;
+            }
+          } else if (
+            "problem" in state.currentIssue &&
+            state.currentIssue.problem.problem_id?.toString() === issueId
+          ) {
+            state.currentIssue.problem.likes = likeStatus;
+          } else if (
+            "problem_id" in state.currentIssue &&
+            state.currentIssue.problem_id?.toString() === issueId
+          ) {
+            state.currentIssue.likes = likeStatus;
+          }
+        }
 
-    builder.addCase(fetchUserIssues.pending, (state) => {
-      state.isLoadingIssues = true;
-      state.error = null;
-    });
-    builder.addCase(fetchUserIssues.fulfilled, (state, action) => {
-      state.isLoadingIssues = false;
-      state.userIssues = action.payload;
-      state.lastFetchedAt = Date.now();
+        if (state.issuesById[issueId]) {
+          const issue = state.issuesById[issueId];
+          if ("problem" in issue) {
+            issue.problem.likes = likeStatus;
+          } else if ("data" in issue) {
+            issue.data.likes = likeStatus;
+          } else {
+            issue.likes = likeStatus;
+          }
+        }
 
-      if (action.payload && action.payload.data) {
-        action.payload.data.forEach((issue) => {
-          state.issuesById[issue.problem_id.toString()] = { problem: issue };
-        });
-      }
-    });
-    builder.addCase(fetchUserIssues.rejected, (state, action) => {
-      state.isLoadingIssues = false;
-      state.error = action.payload as string;
-    });
-
-    builder.addCase(deleteIssue.pending, (state) => {
-      state.isSubmitting = true;
-      state.error = null;
-    });
-    builder.addCase(deleteIssue.fulfilled, (state, action) => {
-      state.isSubmitting = false;
-      state.successMessage = action.payload.message;
-
-      if (state.userIssues && state.userIssues.data) {
-        state.userIssues.data = state.userIssues.data.filter(
-          (issue) => issue.problem_id.toString() !== action.meta.arg
-        );
-      }
-
-      if (state.issuesById && state.issuesById[action.meta.arg]) {
-        delete state.issuesById[action.meta.arg];
-      }
-    });
-    builder.addCase(deleteIssue.rejected, (state, action) => {
-      state.isSubmitting = false;
-      state.error = action.payload as string;
-    });
-
-    builder.addCase(getIssueById.pending, (state) => {
-      state.isLoadingIssue = true;
-      state.error = null;
-    });
-    builder.addCase(getIssueById.fulfilled, (state, action) => {
-      state.isLoadingIssue = false;
-
-      if (!action.payload.fromCache || !state.currentIssue) {
-        state.currentIssue = action.payload.data;
-      }
-
-      const issueData = action.payload.data;
-      const problemId =
-        "problem" in issueData
-          ? issueData.problem.problem_id.toString()
-          : issueData.problem_id.toString();
-
-      state.issuesById[problemId] = issueData;
-    });
-    builder.addCase(getIssueById.rejected, (state, action) => {
-      state.isLoadingIssue = false;
-      state.error = action.payload as string;
-    });
-
-    builder.addCase(fetchPublicIssueById.pending, (state) => {
-      state.isLoadingIssue = true;
-      state.error = null;
-    });
-    builder.addCase(fetchPublicIssueById.fulfilled, (state, action) => {
-      state.isLoadingIssue = false;
-      state.currentIssue = action.payload.data;
-
-      if (action.payload.data && action.payload.data.data) {
-        const issueData = action.payload.data.data;
-        const problemId = issueData.problem_id.toString();
-        state.issuesById[problemId] = issueData;
-      }
-    });
-    builder.addCase(fetchPublicIssueById.rejected, (state, action) => {
-      state.isLoadingIssue = false;
-      state.error = action.payload as string;
-    });
-
-    builder.addCase(updateIssue.pending, (state) => {
-      state.isSubmitting = true;
-      state.error = null;
-      state.successMessage = null;
-    });
-    builder.addCase(updateIssue.fulfilled, (state, action) => {
-      state.isSubmitting = false;
-      state.successMessage = "Issue updated successfully";
-
-      if (action.payload.problem) {
-        state.currentIssue = { problem: action.payload.problem };
-
-        const issueId = action.payload.problem.problem_id.toString();
-        state.issuesById[issueId] = { problem: action.payload.problem };
-
-        if (state.userIssues && state.userIssues.data) {
-          state.userIssues.data = state.userIssues.data.map((issue) =>
-            issue.problem_id.toString() === action.meta.arg.id
-              ? action.payload.problem
+        if (state.issuesList && state.issuesList.data) {
+          state.issuesList.data = state.issuesList.data.map((issue) =>
+            issue.problem_id?.toString() === issueId
+              ? { ...issue, likes: likeStatus }
               : issue
           );
         }
-      }
-    });
-    builder.addCase(updateIssue.rejected, (state, action) => {
-      state.isSubmitting = false;
-      state.error = action.payload as string;
-    });
 
-    builder.addCase(fetchIssues.pending, (state) => {
-      state.isLoadingIssuesList = true;
-      state.error = null;
-    });
-    builder.addCase(fetchIssues.fulfilled, (state, action) => {
-      state.isLoadingIssuesList = false;
-      state.issuesList = action.payload;
-
-      // Cache fetched issues by ID for potential reuse
-      if (action.payload && action.payload.data) {
-        action.payload.data.forEach((issue) => {
-          state.issuesById[issue.problem_id.toString()] = issue;
-        });
-      }
-    });
-    builder.addCase(fetchIssues.rejected, (state, action) => {
-      state.isLoadingIssuesList = false;
-      state.error = action.payload as string;
-    });
-
-    builder.addCase(likeIssue.fulfilled, (state, action) => {
-      // Update like status in all relevant places
-      const issueId = action.meta.arg;
-      const newLikeStatus = action.payload.likes;
-
-      // Update in issuesById
-      if (state.issuesById[issueId]) {
-        const issue = state.issuesById[issueId];
-        if ("problem" in issue) {
-          issue.problem.likes = newLikeStatus;
-        } else if ("data" in issue) {
-          issue.data.likes = newLikeStatus;
-        } else {
-          issue.likes = newLikeStatus;
+        if (state.userIssues && state.userIssues.data) {
+          state.userIssues.data = state.userIssues.data.map((issue) =>
+            issue.problem_id?.toString() === issueId
+              ? { ...issue, likes: likeStatus }
+              : issue
+          );
         }
-      }
+      })
+      .addCase(fetchProblemResources.pending, (state) => {
+        state.isLoadingResources = true;
+        state.error = null;
+      })
+      .addCase(fetchProblemResources.fulfilled, (state, action) => {
+        state.isLoadingResources = false;
+        state.resources = action.payload;
+      })
+      .addCase(fetchProblemResources.rejected, (state, action) => {
+        state.isLoadingResources = false;
+        state.error = action.payload as string;
+      })
+      .addCase(createIssue.pending, (state) => {
+        state.isSubmitting = true;
+        state.error = null;
+        state.successMessage = null;
+      })
+      .addCase(createIssue.fulfilled, (state, action) => {
+        state.isSubmitting = false;
+        state.successMessage = action.payload.message;
+      })
+      .addCase(createIssue.rejected, (state, action) => {
+        state.isSubmitting = false;
+        state.error = action.payload as string;
+      })
+      .addCase(fetchUserIssues.pending, (state) => {
+        state.isLoadingIssues = true;
+        state.error = null;
+      })
+      .addCase(fetchUserIssues.fulfilled, (state, action) => {
+        state.isLoadingIssues = false;
+        state.userIssues = action.payload;
+        state.lastFetchedAt = Date.now();
 
-      // Update in currentIssue if it's the same issue
-      if (state.currentIssue) {
-        if ("data" in state.currentIssue && state.currentIssue.data) {
-          if (state.currentIssue.data.problem_id.toString() === issueId) {
-            state.currentIssue.data.likes = newLikeStatus;
+        if (action.payload && action.payload.data) {
+          action.payload.data.forEach((issue) => {
+            state.issuesById[issue.problem_id.toString()] = { problem: issue };
+          });
+        }
+      })
+      .addCase(fetchUserIssues.rejected, (state, action) => {
+        state.isLoadingIssues = false;
+        state.error = action.payload as string;
+      })
+      .addCase(deleteIssue.pending, (state) => {
+        state.isSubmitting = true;
+        state.error = null;
+      })
+      .addCase(deleteIssue.fulfilled, (state, action) => {
+        state.isSubmitting = false;
+        state.successMessage = action.payload.message;
+
+        if (state.userIssues && state.userIssues.data) {
+          state.userIssues.data = state.userIssues.data.filter(
+            (issue) => issue.problem_id.toString() !== action.meta.arg
+          );
+        }
+
+        if (state.issuesById && state.issuesById[action.meta.arg]) {
+          delete state.issuesById[action.meta.arg];
+        }
+      })
+      .addCase(deleteIssue.rejected, (state, action) => {
+        state.isSubmitting = false;
+        state.error = action.payload as string;
+      })
+      .addCase(getIssueById.pending, (state) => {
+        state.isLoadingIssue = true;
+        state.error = null;
+      })
+      .addCase(getIssueById.fulfilled, (state, action) => {
+        state.isLoadingIssue = false;
+
+        if (!action.payload.fromCache || !state.currentIssue) {
+          state.currentIssue = action.payload.data;
+        }
+
+        const issueData = action.payload.data;
+        const problemId =
+          "problem" in issueData
+            ? issueData.problem.problem_id.toString()
+            : issueData.problem_id.toString();
+
+        state.issuesById[problemId] = issueData;
+      })
+      .addCase(getIssueById.rejected, (state, action) => {
+        state.isLoadingIssue = false;
+        state.error = action.payload as string;
+      })
+      .addCase(fetchPublicIssueById.pending, (state) => {
+        state.isLoadingIssue = true;
+        state.error = null;
+      })
+      .addCase(fetchPublicIssueById.fulfilled, (state, action) => {
+        state.isLoadingIssue = false;
+        state.currentIssue = action.payload.data;
+
+        if (action.payload.data && action.payload.data.data) {
+          const issueData = action.payload.data.data;
+          const problemId = issueData.problem_id.toString();
+          state.issuesById[problemId] = issueData;
+        }
+      })
+      .addCase(fetchPublicIssueById.rejected, (state, action) => {
+        state.isLoadingIssue = false;
+        state.error = action.payload as string;
+      })
+      .addCase(updateIssue.pending, (state) => {
+        state.isSubmitting = true;
+        state.error = null;
+        state.successMessage = null;
+      })
+      .addCase(updateIssue.fulfilled, (state, action) => {
+        state.isSubmitting = false;
+        state.successMessage = "Issue updated successfully";
+
+        if (action.payload.problem) {
+          state.currentIssue = { problem: action.payload.problem };
+
+          const issueId = action.payload.problem.problem_id.toString();
+          state.issuesById[issueId] = { problem: action.payload.problem };
+
+          if (state.userIssues && state.userIssues.data) {
+            state.userIssues.data = state.userIssues.data.map((issue) =>
+              issue.problem_id.toString() === action.meta.arg.id
+                ? action.payload.problem
+                : issue
+            );
           }
-        } else if (
-          "problem" in state.currentIssue &&
-          state.currentIssue.problem.problem_id.toString() === issueId
-        ) {
-          state.currentIssue.problem.likes = newLikeStatus;
-        } else if (
-          "problem_id" in state.currentIssue &&
-          state.currentIssue.problem_id.toString() === issueId
-        ) {
-          state.currentIssue.likes = newLikeStatus;
         }
-      }
+      })
+      .addCase(updateIssue.rejected, (state, action) => {
+        state.isSubmitting = false;
+        state.error = action.payload as string;
+      })
+      .addCase(fetchIssues.pending, (state) => {
+        state.isLoadingIssuesList = true;
+        state.error = null;
+      })
+      .addCase(fetchIssues.fulfilled, (state, action) => {
+        state.isLoadingIssuesList = false;
+        state.issuesList = action.payload;
 
-      // Update in issuesList if present
-      if (state.issuesList && state.issuesList.data) {
-        state.issuesList.data = state.issuesList.data.map((issue) =>
-          issue.problem_id.toString() === issueId
-            ? { ...issue, likes: newLikeStatus }
-            : issue
-        );
-      }
-
-      // Update in userIssues if present
-      if (state.userIssues && state.userIssues.data) {
-        state.userIssues.data = state.userIssues.data.map((issue) =>
-          issue.problem_id.toString() === issueId
-            ? { ...issue, likes: newLikeStatus }
-            : issue
-        );
-      }
-    });
-
-    builder.addCase(fetchIssueComments.pending, (state) => {
-      state.isLoadingComments = true;
-    });
-    builder.addCase(fetchIssueComments.fulfilled, (state, action) => {
-      state.isLoadingComments = false;
-      state.comments = action.payload;
-    });
-    builder.addCase(fetchIssueComments.rejected, (state) => {
-      state.isLoadingComments = false;
-    });
-
-    builder.addCase(addIssueComment.pending, (state) => {
-      state.isSubmitting = true;
-    });
-    builder.addCase(addIssueComment.fulfilled, (state) => {
-      state.isSubmitting = false;
-
-      // Обновляем счетчик комментариев в текущем issue
-      if (state.currentIssue) {
-        if ("data" in state.currentIssue && state.currentIssue.data) {
-          state.currentIssue.data.comments_count =
-            (state.currentIssue.data.comments_count || 0) + 1;
-        } else if ("problem" in state.currentIssue) {
-          state.currentIssue.problem.comments_count =
-            (state.currentIssue.problem.comments_count || 0) + 1;
-        } else if ("problem_id" in state.currentIssue) {
-          state.currentIssue.comments_count =
-            (state.currentIssue.comments_count || 0) + 1;
+        if (action.payload && action.payload.data) {
+          action.payload.data.forEach((issue) => {
+            state.issuesById[issue.problem_id.toString()] = issue;
+          });
         }
-      }
-    });
-    builder.addCase(addIssueComment.rejected, (state) => {
-      state.isSubmitting = false;
-    });
+      })
+      .addCase(fetchIssues.rejected, (state, action) => {
+        state.isLoadingIssuesList = false;
+        state.error = action.payload as string;
+      })
+      .addCase(likeIssue.fulfilled, (state, action) => {
+        const issueId = action.meta.arg;
+        const newLikeStatus = action.payload.likes;
+
+        if (state.issuesById[issueId]) {
+          const issue = state.issuesById[issueId];
+          if ("problem" in issue) {
+            issue.problem.likes = newLikeStatus;
+          } else if ("data" in issue) {
+            issue.data.likes = newLikeStatus;
+          } else {
+            issue.likes = newLikeStatus;
+          }
+        }
+
+        if (state.currentIssue) {
+          if ("data" in state.currentIssue && state.currentIssue.data) {
+            if (state.currentIssue.data.problem_id.toString() === issueId) {
+              state.currentIssue.data.likes = newLikeStatus;
+            }
+          } else if (
+            "problem" in state.currentIssue &&
+            state.currentIssue.problem.problem_id.toString() === issueId
+          ) {
+            state.currentIssue.problem.likes = newLikeStatus;
+          } else if (
+            "problem_id" in state.currentIssue &&
+            state.currentIssue.problem_id.toString() === issueId
+          ) {
+            state.currentIssue.likes = newLikeStatus;
+          }
+        }
+
+        if (state.issuesList && state.issuesList.data) {
+          state.issuesList.data = state.issuesList.data.map((issue) =>
+            issue.problem_id.toString() === issueId
+              ? { ...issue, likes: newLikeStatus }
+              : issue
+          );
+        }
+
+        if (state.userIssues && state.userIssues.data) {
+          state.userIssues.data = state.userIssues.data.map((issue) =>
+            issue.problem_id.toString() === issueId
+              ? { ...issue, likes: newLikeStatus }
+              : issue
+          );
+        }
+      })
+      .addCase(fetchIssueComments.pending, (state) => {
+        state.isLoadingComments = true;
+      })
+      .addCase(fetchIssueComments.fulfilled, (state, action) => {
+        state.isLoadingComments = false;
+        state.comments = action.payload;
+      })
+      .addCase(fetchIssueComments.rejected, (state) => {
+        state.isLoadingComments = false;
+      })
+      .addCase(addIssueComment.pending, (state) => {
+        state.isSubmitting = true;
+      })
+      .addCase(addIssueComment.fulfilled, (state) => {
+        state.isSubmitting = false;
+
+        if (state.currentIssue) {
+          if ("data" in state.currentIssue && state.currentIssue.data) {
+            state.currentIssue.data.comments_count =
+              (state.currentIssue.data.comments_count || 0) + 1;
+          } else if ("problem" in state.currentIssue) {
+            state.currentIssue.problem.comments_count =
+              (state.currentIssue.problem.comments_count || 0) + 1;
+          } else if ("problem_id" in state.currentIssue) {
+            state.currentIssue.comments_count =
+              (state.currentIssue.comments_count || 0) + 1;
+          }
+        }
+      })
+      .addCase(addIssueComment.rejected, (state) => {
+        state.isSubmitting = false;
+      });
   },
 });
 
