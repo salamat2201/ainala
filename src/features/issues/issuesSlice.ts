@@ -1,11 +1,15 @@
-// src/features/issues/issuesSlice.ts
 import {
   createSlice,
   createAsyncThunk,
   createSelector,
 } from "@reduxjs/toolkit";
 import * as issuesService from "./issuesService";
-import { CreateIssueRequest, IssuesState, UserIssue } from "./types";
+import {
+  CreateIssueRequest,
+  IssuesState,
+  IssueFilters,
+  IssueStatus,
+} from "./types";
 import { RootState } from "@/lib/store";
 
 const initialState: IssuesState = {
@@ -13,9 +17,11 @@ const initialState: IssuesState = {
   userIssues: null,
   currentIssue: null,
   issuesById: {},
+  issuesList: null,
   isLoadingResources: false,
   isLoadingIssues: false,
   isLoadingIssue: false,
+  isLoadingIssuesList: false,
   isSubmitting: false,
   error: null,
   successMessage: null,
@@ -134,7 +140,7 @@ export const getIssueById = createAsyncThunk(
 
     if (state.issues.userIssues && state.issues.userIssues.data) {
       const issueFromList = state.issues.userIssues.data.find(
-        (issue: UserIssue) => issue.problem_id.toString() === issueId
+        (issue) => issue.problem_id.toString() === issueId
       );
 
       if (issueFromList) {
@@ -185,6 +191,48 @@ export const updateIssue = createAsyncThunk(
   }
 );
 
+export const fetchIssues = createAsyncThunk(
+  "issues/fetchIssues",
+  async (filters: Partial<IssueFilters>, { rejectWithValue }) => {
+    try {
+      return await issuesService.fetchIssuesList(filters);
+    } catch (error: unknown) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "response" in error &&
+        error.response &&
+        typeof error.response === "object" &&
+        "data" in error.response
+      ) {
+        return rejectWithValue(error.response.data);
+      }
+      return rejectWithValue({ message: "Failed to fetch issues" });
+    }
+  }
+);
+
+export const likeIssue = createAsyncThunk(
+  "issues/likeIssue",
+  async (issueId: string, { rejectWithValue }) => {
+    try {
+      return await issuesService.likeIssue(issueId);
+    } catch (error: unknown) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "response" in error &&
+        error.response &&
+        typeof error.response === "object" &&
+        "data" in error.response
+      ) {
+        return rejectWithValue(error.response.data);
+      }
+      return rejectWithValue({ message: "Failed to like issue" });
+    }
+  }
+);
+
 export const selectIssueById = createSelector(
   [(state: RootState) => state.issues.issuesById, (_, issueId) => issueId],
   (issuesById, issueId) => issuesById[issueId] || null
@@ -204,7 +252,6 @@ const issuesSlice = createSlice({
     clearCurrentIssue: (state) => {
       state.currentIssue = null;
     },
-    resetIssues: () => initialState,
   },
   extraReducers: (builder) => {
     builder.addCase(fetchProblemResources.pending, (state) => {
@@ -244,7 +291,7 @@ const issuesSlice = createSlice({
       state.lastFetchedAt = Date.now();
 
       if (action.payload && action.payload.data) {
-        action.payload.data.forEach((issue: UserIssue) => {
+        action.payload.data.forEach((issue) => {
           state.issuesById[issue.problem_id.toString()] = { problem: issue };
         });
       }
@@ -264,7 +311,7 @@ const issuesSlice = createSlice({
 
       if (state.userIssues && state.userIssues.data) {
         state.userIssues.data = state.userIssues.data.filter(
-          (issue: UserIssue) => issue.problem_id.toString() !== action.meta.arg
+          (issue) => issue.problem_id.toString() !== action.meta.arg
         );
       }
 
@@ -317,11 +364,10 @@ const issuesSlice = createSlice({
         state.issuesById[issueId] = { problem: action.payload.problem };
 
         if (state.userIssues && state.userIssues.data) {
-          state.userIssues.data = state.userIssues.data.map(
-            (issue: UserIssue) =>
-              issue.problem_id.toString() === action.meta.arg.id
-                ? action.payload.problem
-                : issue
+          state.userIssues.data = state.userIssues.data.map((issue) =>
+            issue.problem_id.toString() === action.meta.arg.id
+              ? action.payload.problem
+              : issue
           );
         }
       }
@@ -331,11 +377,76 @@ const issuesSlice = createSlice({
       state.error = action.payload as string;
     });
 
-    // Add a case to handle app/clearState action
-    builder.addCase("app/clearState", () => initialState);
+    builder.addCase(fetchIssues.pending, (state) => {
+      state.isLoadingIssuesList = true;
+      state.error = null;
+    });
+    builder.addCase(fetchIssues.fulfilled, (state, action) => {
+      state.isLoadingIssuesList = false;
+      state.issuesList = action.payload;
+
+      // Cache fetched issues by ID for potential reuse
+      if (action.payload && action.payload.data) {
+        action.payload.data.forEach((issue) => {
+          state.issuesById[issue.problem_id.toString()] = issue;
+        });
+      }
+    });
+    builder.addCase(fetchIssues.rejected, (state, action) => {
+      state.isLoadingIssuesList = false;
+      state.error = action.payload as string;
+    });
+
+    builder.addCase(likeIssue.fulfilled, (state, action) => {
+      // Update like status in all relevant places
+      const issueId = action.meta.arg;
+      const newLikeStatus = action.payload.likes;
+
+      // Update in issuesById
+      if (state.issuesById[issueId]) {
+        const issue = state.issuesById[issueId];
+        if ("problem" in issue) {
+          issue.problem.likes = newLikeStatus;
+        } else {
+          issue.likes = newLikeStatus;
+        }
+      }
+
+      // Update in currentIssue if it's the same issue
+      if (state.currentIssue) {
+        if (
+          "problem" in state.currentIssue &&
+          state.currentIssue.problem.problem_id.toString() === issueId
+        ) {
+          state.currentIssue.problem.likes = newLikeStatus;
+        } else if (
+          "problem_id" in state.currentIssue &&
+          state.currentIssue.problem_id.toString() === issueId
+        ) {
+          state.currentIssue.likes = newLikeStatus;
+        }
+      }
+
+      // Update in issuesList if present
+      if (state.issuesList && state.issuesList.data) {
+        state.issuesList.data = state.issuesList.data.map((issue) =>
+          issue.problem_id.toString() === issueId
+            ? { ...issue, likes: newLikeStatus }
+            : issue
+        );
+      }
+
+      // Update in userIssues if present
+      if (state.userIssues && state.userIssues.data) {
+        state.userIssues.data = state.userIssues.data.map((issue) =>
+          issue.problem_id.toString() === issueId
+            ? { ...issue, likes: newLikeStatus }
+            : issue
+        );
+      }
+    });
   },
 });
 
-export const { resetIssueState, clearCurrentIssue, resetIssues } =
-  issuesSlice.actions;
+export const { resetIssueState, clearCurrentIssue } = issuesSlice.actions;
 export default issuesSlice.reducer;

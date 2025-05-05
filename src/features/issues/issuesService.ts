@@ -1,4 +1,3 @@
-// src/features/issues/issuesService.ts
 import api from "@/lib/api";
 import {
   CreateIssueRequest,
@@ -6,7 +5,9 @@ import {
   ProblemResources,
   UserIssuesResponse,
   ProblemResponse,
-  UpdateIssueResponse
+  UpdateIssueResponse,
+  IssueResponse,
+  IssueFilters,
 } from "./types";
 
 // Fetch problem resources (categories, cities, districts)
@@ -58,11 +59,12 @@ export const deleteIssue = async (
 };
 
 // Get issue by ID
-export const getIssueById = async (issueId: string): Promise<ProblemResponse> => {
+export const getIssueById = async (
+  issueId: string
+): Promise<ProblemResponse> => {
   const response = await api.get(`/problems/${issueId}`);
   return response.data;
 };
-
 
 // Update issue
 export const updateIssue = async (issueData: {
@@ -97,5 +99,53 @@ export const updateIssue = async (issueData: {
     },
   });
 
+  return response.data;
+};
+
+// Fetch issues with filters
+export const fetchIssuesList = async (
+  filters: Partial<IssueFilters>
+): Promise<IssueResponse> => {
+  const queryParams = new URLSearchParams();
+
+  if (filters.status) queryParams.append("status", filters.status);
+  if (filters.search) queryParams.append("search", filters.search);
+  if (filters.category_id)
+    queryParams.append("category_id", filters.category_id);
+  if (filters.city_id) queryParams.append("city_id", filters.city_id);
+  if (filters.district_id)
+    queryParams.append("district_id", filters.district_id);
+  if (filters.from_date) queryParams.append("from_date", filters.from_date);
+  if (filters.to_date) queryParams.append("to_date", filters.to_date);
+  if (filters.page) queryParams.append("page", filters.page.toString());
+  if (filters.sort) queryParams.append("sort", filters.sort);
+
+  const response = await api.get(`/problems?${queryParams.toString()}`);
+  return response.data;
+};
+
+// Like/unlike an issue
+export const likeIssue = async (
+  issueId: string
+): Promise<{
+  message: string;
+  likes: { liked_by_user: boolean; count: number };
+}> => {
+  const response = await api.post(`/problems/${issueId}/like`);
+  return response.data;
+};
+
+// Get comments for an issue
+export const getIssueComments = async (issueId: string): Promise<any> => {
+  const response = await api.get(`/problems/${issueId}/comments`);
+  return response.data;
+};
+
+// Add comment to an issue
+export const addIssueComment = async (
+  issueId: string,
+  content: string
+): Promise<any> => {
+  const response = await api.post(`/problems/${issueId}/comments`, { content });
   return response.data;
 };

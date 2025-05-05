@@ -1,4 +1,5 @@
-// src/features/issues/types.ts
+// Добавляем IssueStatus тип
+export type IssueStatus = "in_progress" | "in_review" | "done" | "pending" | "declined";
 
 export interface District {
   id: number;
@@ -45,9 +46,17 @@ export interface UserIssue {
       id: number | null;
       name: string | null;
     };
+    district?: {
+      id: number | null;
+      name: string | null;
+    };
     address: string | null;
+    coordinates?: {
+      lat: string;
+      lng: string;
+    };
   };
-  status: string;
+  status: IssueStatus;
   created_at: string;
   updated_at: string | null;
   photos: string[];
@@ -58,10 +67,11 @@ export interface UserIssue {
   comments_count: number;
   user: {
     name: string;
-    surname: string;
+    surname: string | null;
     email: string;
-    avatar: string;
+    avatar: string | null;
   };
+  responsible?: string;
 }
 
 export interface UserIssuesResponse {
@@ -106,9 +116,9 @@ interface LocationCoordinates {
 
 interface Location {
   city: { id: number; name: string };
-  district: { id: number; name: string };
+  district?: { id: number; name: string };
   address: string;
-  coordinates: LocationCoordinates;
+  coordinates?: LocationCoordinates;
 }
 
 interface Likes {
@@ -118,9 +128,9 @@ interface Likes {
 
 interface User {
   name: string;
-  surname: string;
+  surname: string | null;
   email: string;
-  avatar: string;
+  avatar: string | null;
 }
 
 export interface ProblemResponse {
@@ -130,13 +140,14 @@ export interface ProblemResponse {
   description: string;
   category: Category;
   location: Location;
-  status: string;
+  status: IssueStatus;
   created_at: string;
   updated_at: string;
   photos: string[];
   likes: Likes;
   comments_count: number;
   user: User;
+  responsible?: string;
 }
 
 export interface ProblemWrapper {
@@ -150,9 +161,11 @@ export interface IssuesState {
   userIssues: UserIssuesResponse | null;
   currentIssue: IssueData | null;
   issuesById: Record<string, IssueData>;
+  issuesList: IssueResponse | null;
   isLoadingResources: boolean;
   isLoadingIssues: boolean;
   isLoadingIssue: boolean;
+  isLoadingIssuesList: boolean;
   isSubmitting: boolean;
   error: string | null;
   successMessage: string | null;
@@ -174,14 +187,22 @@ export interface IssueLocation {
     id: number | null;
     name: string | null;
   };
+  district?: {
+    id: number | null;
+    name: string | null;
+  };
   address: string | null;
+  coordinates?: {
+    lat: string;
+    lng: string;
+  };
 }
 
 export interface IssueUser {
   name: string;
-  surname: string;
+  surname: string | null;
   email: string;
-  avatar: string;
+  avatar: string | null;
 }
 
 export interface IssueLikes {
@@ -196,13 +217,14 @@ export interface Issue {
   description: string;
   category: IssueCategory;
   location: IssueLocation;
-  status: 'pending' | 'in_progress' | 'in_review' | 'done' | 'declined';
+  status: IssueStatus;
   created_at: string;
   updated_at: string | null;
   photos: string[];
   likes: IssueLikes;
   comments_count: number;
   user: IssueUser;
+  responsible?: string;
 }
 
 export interface IssueResponse {
@@ -236,11 +258,28 @@ export interface IssueResponse {
 }
 
 export interface IssueFilters {
+  status?: IssueStatus;
+  category_id?: string;
+  city_id?: string;
+  district_id?: string;
   search?: string;
-  page?: number;
-  category_id?: number[];
-  status?: 'pending' | 'in_progress' | 'in_review' | 'done' | 'declined';
-  sort?: 'asc' | 'desc';
   from_date?: string;
   to_date?: string;
+  page?: number;
+  sort?: 'asc' | 'desc';
+}
+
+export interface Comment {
+  id: string;
+  problem_id: string;
+  user_id: string;
+  content: string;
+  created_at: string;
+  updated_at: string;
+  user: {
+    name: string;
+    surname: string | null;
+    email: string;
+    avatar: string | null;
+  };
 }

@@ -1,3 +1,4 @@
+// src/app/issues/page.tsx
 "use client";
 
 import { useState, useEffect } from "react";
@@ -31,7 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useAppSelector } from "@/lib/store";
+import { useAppSelector, useAppDispatch } from "@/lib/store";
 import {
   formatDate,
   getCategoryName,
@@ -44,20 +45,15 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { format } from "date-fns";
-
-const categories = [
-  { value: "all", label: "Все категории" },
-  { value: "roads", label: "Дороги" },
-  { value: "lighting", label: "Освещение" },
-  { value: "safety", label: "Безопасность" },
-  { value: "cleanliness", label: "Чистота" },
-  { value: "parks", label: "Парки" },
-  { value: "public_transport", label: "Общественный транспорт" },
-  { value: "other", label: "Другое" },
-];
+import { useToast } from "@/components/ui/use-toast";
+import { fetchProblemResources } from "@/features/issues/issuesSlice";
+import { fetchIssuesList } from "@/features/issues/issuesService";
 
 export default function IssuesPage() {
+  const dispatch = useAppDispatch();
   const { isAuthenticated } = useAppSelector((state) => state.auth);
+  const { resources } = useAppSelector((state) => state.issues);
+  const { toast } = useToast();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
@@ -68,12 +64,59 @@ export default function IssuesPage() {
   const [dateTo, setDateTo] = useState<Date | undefined>(undefined);
   const [dateRange, setDateRange] = useState<"from" | "to">("from");
   const [calendarDate, setCalendarDate] = useState<Date>(new Date());
-  const itemsPerPage = 5;
-
+  const [currentTab, setCurrentTab] = useState("in_progress");
+  const [issues, setIssues] = useState<any[]>([]);
+  const [totalPages, setTotalPages] = useState(1);
+  const [isLoading, setIsLoading] = useState(false);
+  
   const [likedIssues, setLikedIssues] = useState<Record<string, boolean>>({});
   const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
 
   const cityDistrictsData = getCityDistricts();
+
+  useEffect(() => {
+    dispatch(fetchProblemResources());
+  }, [dispatch]);
+
+  useEffect(() => {
+    fetchIssues();
+  }, [currentTab, selectedCategory, selectedCity, selectedDistrict, searchQuery, dateFrom, dateTo, currentPage]);
+
+  const fetchIssues = async () => {
+    try {
+      setIsLoading(true);
+      const filters = {
+        status: currentTab,
+        category_id: selectedCategory !== "all" ? selectedCategory : undefined,
+        city_id: selectedCity !== "all" ? selectedCity : undefined,
+        district_id: selectedDistrict !== "all" ? selectedDistrict : undefined,
+        search: searchQuery || undefined,
+        from_date: dateFrom ? format(dateFrom, "yyyy-MM-dd") : undefined,
+        to_date: dateTo ? format(dateTo, "yyyy-MM-dd") : undefined,
+        page: currentPage
+      };
+      
+      const response = await fetchIssuesList(filters);
+      setIssues(response.data);
+      setTotalPages(response.meta.last_page);
+      
+      // Initialize like counts from fetched data
+      const initialLikeCounts: Record<string, number> = {};
+      response.data.forEach((issue: any) => {
+        initialLikeCounts[issue.problem_id] = issue.likes.count;
+      });
+      setLikeCounts(initialLikeCounts);
+      
+    } catch (error) {
+      toast({
+        title: "Ошибка",
+        description: "Не удалось загрузить проблемы. Пожалуйста, попробуйте позже.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const getAvailableDistricts = () => {
     if (selectedCity === "all") {
@@ -86,213 +129,15 @@ export default function IssuesPage() {
     return cityData ? cityData.districts : [];
   };
 
-  const [issues] = useState([
-    {
-      id: "1",
-      title: "Яма на дороге",
-      description: "Большая яма на пересечении улиц Ленина и Пушкина",
-      status: "progress",
-      category: "roads",
-      createdAt: new Date(2023, 3, 15).toISOString(),
-      userName: "Иван Иванов",
-      likes: 15,
-      comments: 8,
-      assignedTo: "Дорожная служба",
-      city: "almaty",
-      district: "almaly",
-      photo:
-        "https://www.infpol.ru/upload/resize_cache/iblock/a7e/800_8000_1/a7e270408c44b2d442b7fe7570cc97be.jpg",
-    },
-    {
-      id: "2",
-      title: "Неработающий фонарь",
-      description: "Не горит уличный фонарь на улице Гагарина, 42",
-      status: "progress",
-      category: "lighting",
-      createdAt: new Date(2023, 4, 20).toISOString(),
-      userName: "Петр Петров",
-      likes: 8,
-      comments: 3,
-      assignedTo: "Служба освещения",
-      city: "almaty",
-      district: "auezov",
-      photo:
-        "https://www.infpol.ru/upload/resize_cache/iblock/a7e/800_8000_1/a7e270408c44b2d442b7fe7570cc97be.jpg",
-    },
-    {
-      id: "3",
-      title: "Сломанная скамейка",
-      description: "Сломана скамейка в парке Горького",
-      status: "review",
-      category: "parks",
-      createdAt: new Date(2023, 4, 25).toISOString(),
-      userName: "Мария Сидорова",
-      likes: 12,
-      comments: 5,
-      city: "almaty",
-      district: "bostandyk",
-      photo:
-        "https://www.infpol.ru/upload/resize_cache/iblock/a7e/800_8000_1/a7e270408c44b2d442b7fe7570cc97be.jpg",
-    },
-    {
-      id: "4",
-      title: "Мусор вдоль дороги",
-      description: "Скопление мусора вдоль улицы Первомайская",
-      status: "progress",
-      category: "cleanliness",
-      createdAt: new Date(2023, 3, 8).toISOString(),
-      userName: "Алексей Смирнов",
-      likes: 10,
-      comments: 7,
-      assignedTo: "Служба уборки",
-      city: "astana",
-      district: "esil",
-      photo:
-        "https://www.infpol.ru/upload/resize_cache/iblock/a7e/800_8000_1/a7e270408c44b2d442b7fe7570cc97be.jpg",
-    },
-    {
-      id: "5",
-      title: "Отсутствие пешеходной разметки",
-      description: "Необходимо нанести пешеходную разметку возле школы №5",
-      status: "progress",
-      category: "safety",
-      createdAt: new Date(2023, 5, 1).toISOString(),
-      userName: "Екатерина Иванова",
-      likes: 18,
-      comments: 9,
-      assignedTo: "Дорожная служба",
-      city: "astana",
-      district: "almaty",
-      photo:
-        "https://www.infpol.ru/upload/resize_cache/iblock/a7e/800_8000_1/a7e270408c44b2d442b7fe7570cc97be.jpg",
-    },
-    {
-      id: "6",
-      title: "Неисправный светофор",
-      description: "Светофор на перекрестке Ленина и Гагарина не работает",
-      status: "review",
-      category: "safety",
-      createdAt: new Date(2023, 5, 10).toISOString(),
-      userName: "Сергей Кузнецов",
-      likes: 20,
-      comments: 12,
-      city: "shymkent",
-      district: "abay",
-      photo:
-        "https://www.infpol.ru/upload/resize_cache/iblock/a7e/800_8000_1/a7e270408c44b2d442b7fe7570cc97be.jpg",
-    },
-    {
-      id: "7",
-      title: "Отсутствие автобусного расписания",
-      description: 'На остановке "Центральная" нет расписания автобусов',
-      status: "progress",
-      category: "public_transport",
-      createdAt: new Date(2023, 2, 20).toISOString(),
-      userName: "Ольга Новикова",
-      likes: 6,
-      comments: 4,
-      assignedTo: "Транспортная служба",
-      city: "karaganda",
-      district: "kazybek-bi",
-      photo:
-        "https://www.infpol.ru/upload/resize_cache/iblock/a7e/800_8000_1/a7e270408c44b2d442b7fe7570cc97be.jpg",
-    },
-    {
-      id: "8",
-      title: "Плохое освещение в парке",
-      description:
-        "В городском парке вечером очень темно, нужны дополнительные фонари",
-      status: "review",
-      category: "lighting",
-      createdAt: new Date(2023, 6, 5).toISOString(),
-      userName: "Анна Королева",
-      likes: 25,
-      comments: 15,
-      city: "aktobe",
-      district: "aliya",
-      photo:
-        "https://www.infpol.ru/upload/resize_cache/iblock/a7e/800_8000_1/a7e270408c44b2d442b7fe7570cc97be.jpg",
-    },
-    {
-      id: "9",
-      title: "Заброшенная стройка",
-      description: "Недостроенное здание на ул. Абая уже год стоит без охраны",
-      status: "progress",
-      category: "safety",
-      createdAt: new Date(2023, 7, 12).toISOString(),
-      userName: "Тимур Ахметов",
-      likes: 32,
-      comments: 18,
-      assignedTo: "Городская администрация",
-      city: "shymkent",
-      district: "al-farabi",
-      photo:
-        "https://www.infpol.ru/upload/resize_cache/iblock/a7e/800_8000_1/a7e270408c44b2d442b7fe7570cc97be.jpg",
-    },
-    {
-      id: "10",
-      title: "Опасный перекресток",
-      description:
-        "На перекрестке улиц Сатпаева и Тимирязева регулярно происходят аварии",
-      status: "review",
-      category: "safety",
-      createdAt: new Date(2023, 8, 3).toISOString(),
-      userName: "Динара Касымова",
-      likes: 45,
-      comments: 27,
-      city: "almaty",
-      district: "medeu",
-      photo:
-        "https://www.infpol.ru/upload/resize_cache/iblock/a7e/800_8000_1/a7e270408c44b2d442b7fe7570cc97be.jpg",
-    },
-  ]);
-
   useEffect(() => {
-    const initialLikeCounts: Record<string, number> = {};
-    issues.forEach((issue) => {
-      initialLikeCounts[issue.id] = issue.likes;
-    });
-    setLikeCounts(initialLikeCounts);
-  }, [issues]);
-
-  const filteredIssues = (status: string) => {
-    return issues
-      .filter((issue) => issue.status === status)
-      .filter(
-        (issue) =>
-          searchQuery === "" ||
-          issue.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          issue.description.toLowerCase().includes(searchQuery.toLowerCase())
-      )
-      .filter(
-        (issue) =>
-          selectedCategory === "all" || issue.category === selectedCategory
-      )
-      .filter((issue) => selectedCity === "all" || issue.city === selectedCity)
-      .filter(
-        (issue) =>
-          selectedDistrict === "all" || issue.district === selectedDistrict
-      )
-      .filter((issue) => {
-        if (dateFrom || dateTo) {
-          const issueDate = new Date(issue.createdAt);
-          const isAfterStart = dateFrom ? issueDate >= dateFrom : true;
-          const isBeforeEnd = dateTo ? issueDate <= dateTo : true;
-          return isAfterStart && isBeforeEnd;
-        }
-        return true;
+    if (issues.length > 0) {
+      const initialLikeCounts: Record<string, number> = {};
+      issues.forEach((issue) => {
+        initialLikeCounts[issue.problem_id] = issue.likes.count;
       });
-  };
-
-  const paginatedIssues = (status: string) => {
-    const filtered = filteredIssues(status);
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    return filtered.slice(startIndex, startIndex + itemsPerPage);
-  };
-
-  const totalPages = (status: string) => {
-    return Math.ceil(filteredIssues(status).length / itemsPerPage);
-  };
+      setLikeCounts(initialLikeCounts);
+    }
+  }, [issues]);
 
   const handleLike = (issueId: string) => {
     if (!isAuthenticated) return;
@@ -306,6 +151,8 @@ export default function IssuesPage() {
       ...prev,
       [issueId]: prev[issueId] + (likedIssues[issueId] ? -1 : 1),
     }));
+    
+    // Here you would call the API to like/unlike the issue
   };
 
   const getCityLabel = (cityValue: string) => {
@@ -343,6 +190,11 @@ export default function IssuesPage() {
     setCurrentPage(1);
   };
 
+  const handleTabChange = (value: string) => {
+    setCurrentTab(value);
+    setCurrentPage(1);
+  };
+
   const renderCalendar = () => {
     const year = calendarDate.getFullYear();
     const month = calendarDate.getMonth();
@@ -363,14 +215,14 @@ export default function IssuesPage() {
     for (let day = 1; day <= daysInMonth; day++) {
       const dayDate = new Date(year, month, day);
 
-      // Проверка, находится ли дата в выбранном диапазоне
+      // Check if date is in selected range
       const isInRange =
         dateFrom &&
         dateTo &&
         dayDate >= new Date(dateFrom.setHours(0, 0, 0, 0)) &&
         dayDate <= new Date(dateTo.setHours(23, 59, 59, 999));
 
-      // Проверка, является ли дата начальной или конечной
+      // Check if date is start or end date
       const isSelectedFrom =
         dateFrom &&
         day === dateFrom.getDate() &&
@@ -411,6 +263,25 @@ export default function IssuesPage() {
 
     return days;
   };
+
+  const categories = resources?.categories
+    ? [
+        { value: "all", label: "Все категории" },
+        ...resources.categories.map((category) => ({
+          value: category.id,
+          label: category.name,
+        })),
+      ]
+    : [
+        { value: "all", label: "Все категории" },
+        { value: "roads", label: "Дороги" },
+        { value: "lighting", label: "Освещение" },
+        { value: "safety", label: "Безопасность" },
+        { value: "cleanliness", label: "Чистота" },
+        { value: "parks", label: "Парки" },
+        { value: "public_transport", label: "Общественный транспорт" },
+        { value: "other", label: "Другое" },
+      ];
 
   return (
     <div className="w-full py-6 sm:py-8">
@@ -639,7 +510,7 @@ export default function IssuesPage() {
         <div className="flex flex-wrap gap-2 mt-2">
           {selectedCategory !== "all" && (
             <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100 flex gap-1 items-center">
-              Категория: {getCategoryName(selectedCategory)}
+              Категория: {categories.find(c => c.value === selectedCategory)?.label || ""}
               <Button
                 variant="ghost"
                 className="h-4 w-4 p-0 text-blue-800 hover:bg-transparent"
@@ -692,35 +563,47 @@ export default function IssuesPage() {
           )}
         </div>
 
-        <Tabs defaultValue="progress" className="w-full space-y-4 sm:space-y-6">
-          <TabsList className="grid w-full grid-cols-2 h-9 sm:h-10 items-center justify-center rounded-md bg-blue-50 p-1 text-gray-600">
+        <Tabs defaultValue="in_progress" value={currentTab} onValueChange={handleTabChange} className="w-full space-y-4 sm:space-y-6">
+          <TabsList className="grid w-full grid-cols-3 h-9 sm:h-10 items-center justify-center rounded-md bg-blue-50 p-1 text-gray-600">
             <TabsTrigger
-              value="progress"
+              value="in_progress"
               className="text-xs sm:text-sm inline-flex items-center justify-center whitespace-nowrap rounded-sm px-2 sm:px-3 py-1 sm:py-1.5 font-medium data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-sm"
             >
               В работе
             </TabsTrigger>
             <TabsTrigger
-              value="review"
+              value="in_review"
               className="text-xs sm:text-sm inline-flex items-center justify-center whitespace-nowrap rounded-sm px-2 sm:px-3 py-1 sm:py-1.5 font-medium data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-sm"
             >
               На проверке
             </TabsTrigger>
+            <TabsTrigger
+              value="done"
+              className="text-xs sm:text-sm inline-flex items-center justify-center whitespace-nowrap rounded-sm px-2 sm:px-3 py-1 sm:py-1.5 font-medium data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-sm"
+            >
+              Выполнено
+            </TabsTrigger>
           </TabsList>
 
-          {["progress", "review"].map((status) => (
+          {["in_progress", "in_review", "done"].map((status) => (
             <TabsContent key={status} value={status} className="space-y-4">
-              {paginatedIssues(status).length > 0 ? (
+              {isLoading ? (
+                <div className="flex justify-center items-center py-20">
+                  <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-500"></div>
+                </div>
+              ) : issues.length > 0 ? (
                 <>
-                  {paginatedIssues(status).map((issue) => (
+                  {issues.map((issue) => (
                     <Card
-                      key={issue.id}
+                      key={issue.problem_id}
                       className="border border-gray-200 rounded-lg bg-white shadow-sm hover:shadow transition-shadow"
                     >
                       <div className="flex flex-col md:flex-row">
                         <div className="w-full md:w-1/3 relative min-h-[160px]">
                           <Image
-                            src={issue.photo}
+                            src={issue.photos && issue.photos.length > 0 
+                              ? issue.photos[0] 
+                              : "https://www.infpol.ru/upload/resize_cache/iblock/a7e/800_8000_1/a7e270408c44b2d442b7fe7570cc97be.jpg"}
                             alt={issue.title}
                             fill
                             unoptimized
@@ -737,35 +620,33 @@ export default function IssuesPage() {
                                 </CardTitle>
                                 <div className="flex flex-wrap gap-1.5 sm:gap-2 mt-1.5">
                                   <Badge className="inline-flex items-center rounded-full border border-gray-200 px-2 py-0.5 text-xs font-semibold">
-                                    {getCategoryName(issue.category)}
+                                    {issue.category.name}
                                   </Badge>
                                   <Badge
                                     className={
-                                      status === "progress"
+                                      issue.status === "in_progress"
                                         ? "bg-yellow-100 text-yellow-800 hover:bg-yellow-100 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold"
-                                        : "bg-blue-100 text-blue-800 hover:bg-blue-100 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold"
+                                        : issue.status === "in_review"
+                                        ? "bg-blue-100 text-blue-800 hover:bg-blue-100 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold"
+                                        : "bg-green-100 text-green-800 hover:bg-green-100 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold"
                                     }
                                   >
-                                    {getStatusName(status)}
+                                    {issue.status === "in_progress" 
+                                      ? "В работе" 
+                                      : issue.status === "in_review" 
+                                        ? "На проверке" 
+                                        : "Выполнено"}
                                   </Badge>
-                                  <Badge className="bg-purple-100 text-purple-800 hover:bg-purple-100 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold">
-                                    <FaMapMarkerAlt className="mr-1 h-2 w-2" />
-                                    {issue.city === "almaty"
-                                      ? "Алматы"
-                                      : issue.city === "astana"
-                                      ? "Астана"
-                                      : issue.city === "shymkent"
-                                      ? "Шымкент"
-                                      : issue.city === "karaganda"
-                                      ? "Караганда"
-                                      : issue.city === "aktobe"
-                                      ? "Актобе"
-                                      : issue.city}
-                                  </Badge>
+                                  {issue.location && issue.location.city && issue.location.city.name && (
+                                    <Badge className="bg-purple-100 text-purple-800 hover:bg-purple-100 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold">
+                                      <FaMapMarkerAlt className="mr-1 h-2 w-2" />
+                                      {issue.location.city.name}
+                                    </Badge>
+                                  )}
                                 </div>
                               </div>
                               <Link
-                                href={`/issues/${issue.id}`}
+                                href={`/issues/${issue.problem_id}`}
                                 className="w-full sm:w-auto mt-2 sm:mt-0"
                               >
                                 <Button className="w-full sm:w-auto h-8 sm:h-9 rounded-md px-2 sm:px-3 border border-blue-500 bg-blue-50 text-blue-700 hover:bg-blue-100 flex items-center justify-center gap-1.5">
@@ -786,20 +667,20 @@ export default function IssuesPage() {
                               <div>
                                 <p className="text-gray-500">Создано:</p>
                                 <p className="font-medium">
-                                  {formatDate(issue.createdAt)}
+                                  {formatDate(issue.created_at)}
                                 </p>
                               </div>
                               <div>
                                 <p className="text-gray-500">Автор:</p>
-                                <p className="font-medium">{issue.userName}</p>
+                                <p className="font-medium">{issue.user.name}</p>
                               </div>
-                              {issue.assignedTo && (
+                              {issue.responsible && (
                                 <div>
                                   <p className="text-gray-500">
                                     Ответственный:
                                   </p>
                                   <p className="font-medium">
-                                    {issue.assignedTo}
+                                    {issue.responsible}
                                   </p>
                                 </div>
                               )}
@@ -810,31 +691,27 @@ export default function IssuesPage() {
                               <div className="flex items-center gap-1.5">
                                 <FaThumbsUp className="h-3 w-3 sm:h-4 sm:w-4 text-blue-500" />
                                 <span className="text-xs sm:text-sm text-gray-700 font-medium">
-                                  {likeCounts[issue.id] || issue.likes}
+                                  {likeCounts[issue.problem_id] || issue.likes.count}
                                 </span>
                               </div>
                               <div className="flex items-center gap-1.5">
                                 <FaComment className="h-3 w-3 sm:h-4 sm:w-4 text-blue-500" />
                                 <span className="text-xs sm:text-sm text-gray-700 font-medium">
-                                  {issue.comments}
+                                  {issue.comments_count}
                                 </span>
                               </div>
                             </div>
                             {isAuthenticated && (
                               <Button
                                 className={`w-full sm:w-auto h-8 rounded-md px-3 ${
-                                  likedIssues[issue.id]
+                                  likedIssues[issue.problem_id]
                                     ? "bg-blue-500 text-white hover:bg-blue-600"
                                     : "bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200"
                                 }`}
-                                onClick={() => handleLike(issue.id)}
+                                onClick={() => handleLike(issue.problem_id.toString())}
                               >
                                 <FaThumbsUp className="h-3 w-3 mr-1.5" />
-                                <span className="text-xs">
-                                  {likedIssues[issue.id]
-                                    ? "Нравится"
-                                    : "Нравится"}
-                                </span>
+                                <span className="text-xs">Нравится</span>
                               </Button>
                             )}
                           </CardFooter>
@@ -843,20 +720,20 @@ export default function IssuesPage() {
                     </Card>
                   ))}
 
-                  {totalPages(status) > 1 && (
+                  {totalPages > 1 && (
                     <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2 mt-4 sm:mt-6">
                       <Button
                         className="h-8 sm:h-9 px-2 sm:px-3 text-xs sm:text-sm rounded-md border border-gray-200 bg-white text-gray-700 hover:bg-gray-100"
                         onClick={() =>
                           setCurrentPage((prev) => Math.max(1, prev - 1))
                         }
-                        disabled={currentPage === 1}
+                        disabled={currentPage === 1 || isLoading}
                       >
                         Назад
                       </Button>
                       <div className="flex items-center gap-1">
                         {Array.from(
-                          { length: totalPages(status) },
+                          { length: totalPages },
                           (_, i) => i + 1
                         ).map((page) => (
                           <Button
@@ -867,6 +744,7 @@ export default function IssuesPage() {
                                 : "h-8 w-8 p-0 rounded-md border border-gray-200 bg-white text-gray-700 hover:bg-gray-100"
                             }
                             onClick={() => setCurrentPage(page)}
+                            disabled={isLoading}
                           >
                             <span className="text-xs">{page}</span>
                           </Button>
@@ -876,10 +754,10 @@ export default function IssuesPage() {
                         className="h-8 sm:h-9 px-2 sm:px-3 text-xs sm:text-sm rounded-md border border-gray-200 bg-white text-gray-700 hover:bg-gray-100"
                         onClick={() =>
                           setCurrentPage((prev) =>
-                            Math.min(totalPages(status), prev + 1)
+                            Math.min(totalPages, prev + 1)
                           )
                         }
-                        disabled={currentPage === totalPages(status)}
+                        disabled={currentPage === totalPages || isLoading}
                       >
                         Далее
                       </Button>
@@ -900,7 +778,13 @@ export default function IssuesPage() {
                     dateFrom ||
                     dateTo
                       ? "Попробуйте изменить параметры поиска"
-                      : `В разделе "${getStatusName(status)}" пока нет проблем`}
+                      : `В разделе "${
+                          currentTab === "in_progress" 
+                            ? "В работе" 
+                            : currentTab === "in_review" 
+                              ? "На проверке" 
+                              : "Выполнено"
+                        }" пока нет проблем`}
                   </p>
                   {isAuthenticated && (
                     <Link href="/account/add-issue">
