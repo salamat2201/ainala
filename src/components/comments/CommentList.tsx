@@ -1,3 +1,4 @@
+// src/components/comments/CommentList.tsx
 "use client";
 
 import { useEffect, useState } from "react";
@@ -6,10 +7,11 @@ import {
   fetchComments,
   removeComment,
   Comment,
+  likeComment,
 } from "@/features/comments/commentsSlice";
 import { formatDate } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { FaEdit, FaTrash } from "react-icons/fa";
+import { FaEdit, FaTrash, FaThumbsUp } from "react-icons/fa";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import CommentForm from "./CommentForm";
 import {
@@ -64,6 +66,11 @@ export default function CommentList({ problemId }: CommentListProps) {
       setDeleteDialogOpen(false);
       setCommentToDelete(null);
     }
+  };
+
+  const handleLikeComment = (commentId: string) => {
+    if (!user) return;
+    dispatch(likeComment(commentId));
   };
 
   if (isLoading) {
@@ -164,27 +171,51 @@ export default function CommentList({ problemId }: CommentListProps) {
                 </div>
               </div>
 
-              {isOwnerOf(comment) && (
-                <div className="flex justify-end gap-2 mt-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-blue-600 hover:text-blue-800 h-8 w-8 p-0"
-                    onClick={() => handleEdit(comment)}
-                  >
-                    <FaEdit />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-red-600 hover:text-red-800 h-8 w-8 p-0"
-                    onClick={() => handleDelete(String(comment.id))}
-                    disabled={isSubmitting}
-                  >
-                    <FaTrash />
-                  </Button>
-                </div>
-              )}
+              <div className="flex justify-between items-center mt-2">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={`text-sm flex items-center gap-1 ${
+                    comment.likes?.liked_by_user
+                      ? "text-blue-600"
+                      : "text-gray-500 hover:text-blue-600"
+                  }`}
+                  onClick={() => handleLikeComment(String(comment.id))}
+                  disabled={!user}
+                >
+                  <FaThumbsUp
+                    className={`h-3 w-3 ${
+                      comment.likes?.liked_by_user ? "text-blue-600" : ""
+                    }`}
+                  />
+                  <span>
+                    {comment.likes?.count || 0}{" "}
+                    {comment.likes?.count === 1 ? "Лайк" : "Лайков"}
+                  </span>
+                </Button>
+
+                {isOwnerOf(comment) && (
+                  <div className="flex gap-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-blue-600 hover:text-blue-800 h-8 w-8 p-0"
+                      onClick={() => handleEdit(comment)}
+                    >
+                      <FaEdit />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-red-600 hover:text-red-800 h-8 w-8 p-0"
+                      onClick={() => handleDelete(String(comment.id))}
+                      disabled={isSubmitting}
+                    >
+                      <FaTrash />
+                    </Button>
+                  </div>
+                )}
+              </div>
             </>
           )}
         </div>

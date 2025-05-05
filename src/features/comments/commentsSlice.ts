@@ -1,5 +1,6 @@
-import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import * as commentsService from './commentsService';
+// src/features/comments/commentsSlice.ts
+import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
+import * as commentsService from "./commentsService";
 
 export interface Comment {
   id: number;
@@ -13,6 +14,10 @@ export interface Comment {
     name: string;
     email: string;
     photo_url: string | null;
+  };
+  likes?: {
+    liked_by_user: boolean;
+    count: number;
   };
 }
 
@@ -33,51 +38,72 @@ const initialState: CommentsState = {
 };
 
 export const fetchComments = createAsyncThunk(
-  'comments/fetchComments',
+  "comments/fetchComments",
   async (problemId: string, { rejectWithValue }) => {
     try {
       return await commentsService.getComments(problemId);
     } catch (error: any) {
-      return rejectWithValue(error.response?.data?.message || 'Failed to fetch comments');
+      return rejectWithValue(
+        error.response?.data?.message || "Failed to fetch comments"
+      );
     }
   }
 );
 
 export const addComment = createAsyncThunk(
-  'comments/addComment',
+  "comments/addComment",
   async (data: { problem_id: number; text: string }, { rejectWithValue }) => {
     try {
       return await commentsService.createComment(data);
     } catch (error: any) {
-      return rejectWithValue(error.response?.data?.message || 'Failed to add comment');
+      return rejectWithValue(
+        error.response?.data?.message || "Failed to add comment"
+      );
     }
   }
 );
 
 export const editComment = createAsyncThunk(
-  'comments/editComment',
+  "comments/editComment",
   async (data: { id: string; text: string }, { rejectWithValue }) => {
     try {
       return await commentsService.updateComment(data.id, { text: data.text });
     } catch (error: any) {
-      return rejectWithValue(error.response?.data?.message || 'Failed to update comment');
+      return rejectWithValue(
+        error.response?.data?.message || "Failed to update comment"
+      );
     }
   }
 );
 
 export const removeComment = createAsyncThunk(
-  'comments/removeComment',
+  "comments/removeComment",
   async (id: string, { rejectWithValue }) => {
     try {
       return await commentsService.deleteComment(id);
     } catch (error: any) {
-      return rejectWithValue(error.response?.data?.message || 'Failed to delete comment');
+      return rejectWithValue(
+        error.response?.data?.message || "Failed to delete comment"
+      );
+    }
+  }
+);
+
+export const likeComment = createAsyncThunk(
+  "comments/likeComment",
+  async (id: string, { rejectWithValue }) => {
+    try {
+      return await commentsService.likeComment(id);
+    } catch (error: any) {
+      return rejectWithValue(
+        error.response?.data?.message || "Failed to like comment"
+      );
     }
   }
 );
 
 const commentsSlice = createSlice({
-  name: 'comments',
+  name: "comments",
   initialState,
   reducers: {
     resetCommentState: (state) => {
@@ -147,6 +173,23 @@ const commentsSlice = createSlice({
       .addCase(removeComment.rejected, (state, action) => {
         state.isSubmitting = false;
         state.error = action.payload as string;
+      })
+      .addCase(likeComment.fulfilled, (state, action) => {
+        const commentId = action.meta.arg;
+        const commentIndex = state.items.findIndex(
+          (comment) => comment.id.toString() === commentId
+        );
+
+        if (commentIndex !== -1) {
+          if (!state.items[commentIndex].likes) {
+            state.items[commentIndex].likes = {
+              liked_by_user: false,
+              count: 0,
+            };
+          }
+
+          state.items[commentIndex].likes = action.payload.likes;
+        }
       });
   },
 });
