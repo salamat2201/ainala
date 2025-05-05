@@ -52,7 +52,10 @@ import {
   selectIssueById,
 } from "@/features/issues/issuesSlice";
 import {
-  IssueData
+  IssueData, 
+  UserIssue,
+  District,
+  City
 } from "@/features/issues/types";
 
 export default function AddIssuePage() {
@@ -169,7 +172,7 @@ type FormData = z.infer<typeof issueSchema>;
 interface IssueFormProps {
   isEditMode: boolean;
   issueId: string | null;
-  cachedIssue: IssueData | null; // Changed from ProblemResponse | null to IssueData | null
+  cachedIssue: IssueData | null;
 }
 
 function IssueForm({ isEditMode, issueId, cachedIssue }: IssueFormProps) {
@@ -235,7 +238,7 @@ function IssueForm({ isEditMode, issueId, cachedIssue }: IssueFormProps) {
     if (!selectedCity || !resources) return [];
 
     const city = resources.cities.find(
-      (city) => city.id.toString() === selectedCity
+      (city: City) => city.id.toString() === selectedCity
     );
     return city ? city.districts : [];
   }, [selectedCity, resources]);
@@ -438,8 +441,8 @@ function IssueForm({ isEditMode, issueId, cachedIssue }: IssueFormProps) {
                             </SelectTrigger>
                             <SelectContent className="z-50 min-w-[8rem] overflow-hidden rounded-md border border-gray-200 bg-white p-1 text-gray-900 shadow-md">
                               {resources?.categories
-                                .filter((category) => category.id !== null)
-                                .map((category) => (
+                                .filter((category: any) => category.id !== null)
+                                .map((category: any) => (
                                   <SelectItem
                                     key={category.id}
                                     value={category.id.toString()}
@@ -475,7 +478,7 @@ function IssueForm({ isEditMode, issueId, cachedIssue }: IssueFormProps) {
                               <SelectValue placeholder="Выберите город" />
                             </SelectTrigger>
                             <SelectContent className="z-50 min-w-[8rem] overflow-hidden rounded-md border border-gray-200 bg-white p-1 text-gray-900 shadow-md">
-                              {resources?.cities.map((city) => (
+                              {resources?.cities.map((city: City) => (
                                 <SelectItem
                                   key={city.id}
                                   value={city.id.toString()}
@@ -520,7 +523,7 @@ function IssueForm({ isEditMode, issueId, cachedIssue }: IssueFormProps) {
                               />
                             </SelectTrigger>
                             <SelectContent className="z-50 min-w-[8rem] overflow-hidden rounded-md border border-gray-200 bg-white p-1 text-gray-900 shadow-md">
-                              {availableDistricts.map((district) => (
+                              {availableDistricts.map((district: District) => (
                                 <SelectItem
                                   key={district.id}
                                   value={district.id.toString()}

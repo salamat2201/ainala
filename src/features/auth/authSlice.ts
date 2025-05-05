@@ -185,6 +185,11 @@ export const updateUser = (user: User) => ({
   payload: user,
 });
 
+// Action to clear all app state
+export const clearAppState = () => ({
+  type: "app/clearState",
+});
+
 const authSlice = createSlice({
   name: "auth",
   initialState,

@@ -66,6 +66,7 @@ import {
 import { format } from "date-fns";
 import { ru } from "date-fns/locale";
 import { fetchUserIssues, deleteIssue } from "@/features/issues/issuesSlice";
+import { UserIssue } from "@/features/issues/types";
 
 interface IssueItem {
   id: string;
@@ -204,7 +205,7 @@ export default function IssuesPage() {
         declined: "reject",
       };
 
-      let result = userIssues.data.map((issue) => ({
+      let result = userIssues.data.map((issue: UserIssue) => ({
         id: issue.problem_id.toString(),
         title: issue.title,
         description: issue.description,
@@ -224,18 +225,18 @@ export default function IssuesPage() {
         adminComment: undefined,
       }));
 
-      result = result.filter((issue) => issue.status === status);
+      result = result.filter((issue: IssueItem) => issue.status === status);
 
       if (searchQuery) {
         result = result.filter(
-          (issue) =>
+          (issue: IssueItem) =>
             issue.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
             issue.description.toLowerCase().includes(searchQuery.toLowerCase())
         );
       }
 
       if (dateFilter) {
-        result = result.filter((issue) => {
+        result = result.filter((issue: IssueItem) => {
           const issueDate = new Date(issue.createdAt);
           return (
             issueDate.getDate() === dateFilter.getDate() &&
@@ -695,7 +696,7 @@ export default function IssuesPage() {
             >
               {paginatedIssues(statusItem.value).length > 0 ? (
                 <>
-                  {paginatedIssues(statusItem.value).map((issue) => (
+                  {paginatedIssues(statusItem.value).map((issue: IssueItem) => (
                     <Card
                       key={issue.id}
                       className="border border-gray-200 rounded-lg bg-white shadow-sm hover:shadow-md transition-shadow"

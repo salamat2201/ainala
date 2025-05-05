@@ -5,7 +5,7 @@ import {
   createSelector,
 } from "@reduxjs/toolkit";
 import * as issuesService from "./issuesService";
-import { CreateIssueRequest, IssuesState } from "./types";
+import { CreateIssueRequest, IssuesState, UserIssue } from "./types";
 import { RootState } from "@/lib/store";
 
 const initialState: IssuesState = {
@@ -134,7 +134,7 @@ export const getIssueById = createAsyncThunk(
 
     if (state.issues.userIssues && state.issues.userIssues.data) {
       const issueFromList = state.issues.userIssues.data.find(
-        (issue) => issue.problem_id.toString() === issueId
+        (issue: UserIssue) => issue.problem_id.toString() === issueId
       );
 
       if (issueFromList) {
@@ -204,6 +204,7 @@ const issuesSlice = createSlice({
     clearCurrentIssue: (state) => {
       state.currentIssue = null;
     },
+    resetIssues: () => initialState,
   },
   extraReducers: (builder) => {
     builder.addCase(fetchProblemResources.pending, (state) => {
@@ -243,7 +244,7 @@ const issuesSlice = createSlice({
       state.lastFetchedAt = Date.now();
 
       if (action.payload && action.payload.data) {
-        action.payload.data.forEach((issue) => {
+        action.payload.data.forEach((issue: UserIssue) => {
           state.issuesById[issue.problem_id.toString()] = { problem: issue };
         });
       }
@@ -263,7 +264,7 @@ const issuesSlice = createSlice({
 
       if (state.userIssues && state.userIssues.data) {
         state.userIssues.data = state.userIssues.data.filter(
-          (issue) => issue.problem_id.toString() !== action.meta.arg
+          (issue: UserIssue) => issue.problem_id.toString() !== action.meta.arg
         );
       }
 
@@ -316,10 +317,11 @@ const issuesSlice = createSlice({
         state.issuesById[issueId] = { problem: action.payload.problem };
 
         if (state.userIssues && state.userIssues.data) {
-          state.userIssues.data = state.userIssues.data.map((issue) =>
-            issue.problem_id.toString() === action.meta.arg.id
-              ? action.payload.problem
-              : issue
+          state.userIssues.data = state.userIssues.data.map(
+            (issue: UserIssue) =>
+              issue.problem_id.toString() === action.meta.arg.id
+                ? action.payload.problem
+                : issue
           );
         }
       }
@@ -328,8 +330,12 @@ const issuesSlice = createSlice({
       state.isSubmitting = false;
       state.error = action.payload as string;
     });
+
+    // Add a case to handle app/clearState action
+    builder.addCase("app/clearState", () => initialState);
   },
 });
 
-export const { resetIssueState, clearCurrentIssue } = issuesSlice.actions;
+export const { resetIssueState, clearCurrentIssue, resetIssues } =
+  issuesSlice.actions;
 export default issuesSlice.reducer;

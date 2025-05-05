@@ -1,3 +1,4 @@
+// src/hooks/useAuth.ts
 import { useCallback, useEffect } from "react";
 import { useAppDispatch, useAppSelector } from "@/lib/store";
 import {
@@ -6,6 +7,7 @@ import {
   loginUser,
   logoutUser,
   fetchUserData,
+  clearAppState,
 } from "@/features/auth/authSlice";
 import { useRouter } from "next/navigation";
 import { getCookie } from "@/lib/cookies";
@@ -28,7 +30,7 @@ export const useAuth = () => {
         await dispatch(registerUser(userData)).unwrap();
         router.push("/auth/verify-email");
         return true;
-      } catch  {
+      } catch {
         return false;
       }
     },
@@ -41,7 +43,7 @@ export const useAuth = () => {
         await dispatch(verifyEmail(data)).unwrap();
         router.push("/auth/login");
         return true;
-      } catch  {
+      } catch {
         return false;
       }
     },
@@ -54,7 +56,7 @@ export const useAuth = () => {
         await dispatch(loginUser(credentials)).unwrap();
         router.push("/account");
         return true;
-      } catch  {
+      } catch {
         return false;
       }
     },
@@ -64,9 +66,11 @@ export const useAuth = () => {
   const logout = useCallback(async () => {
     try {
       await dispatch(logoutUser()).unwrap();
+      // Clear all app state after successful logout
+      dispatch(clearAppState());
       router.push("/auth/login");
       return true;
-    } catch  {
+    } catch {
       return false;
     }
   }, [dispatch, router]);

@@ -20,6 +20,17 @@ import {
 import { useAppSelector, useAppDispatch } from "@/lib/store";
 import { fetchUserIssues } from "@/features/issues/issuesSlice";
 import { formatDate, getStatusName } from "@/lib/utils";
+import { UserIssue } from "@/features/issues/types";
+
+// Определяем интерфейс для обработанной проблемы
+interface ProcessedIssue {
+  id: string;
+  title: string;
+  description: string;
+  status: string;
+  category: string;
+  createdAt: string;
+}
 
 export default function AccountPage() {
   const dispatch = useAppDispatch();
@@ -33,7 +44,7 @@ export default function AccountPage() {
 
   const issuesData = useMemo(() => {
     if (!userIssues || !userIssues.data) return [];
-    return userIssues.data.map(issue => ({
+    return userIssues.data.map((issue: UserIssue): ProcessedIssue => ({
       id: issue.problem_id.toString(),
       title: issue.title,
       description: issue.description,
@@ -48,7 +59,7 @@ export default function AccountPage() {
   }, [userIssues]);
 
   const filteredIssues = useMemo(() => {
-    return issuesData.filter((issue) => {
+    return issuesData.filter((issue: ProcessedIssue) => {
       const issueDate = new Date(issue.createdAt);
       return (
         issueDate.getDate() === date.getDate() &&
@@ -83,7 +94,7 @@ export default function AccountPage() {
   }, [userIssues]);
 
   const hasIssueOnDate = (day: Date) => {
-    return issuesData.some((issue) => {
+    return issuesData.some((issue: ProcessedIssue) => {
       const issueDate = new Date(issue.createdAt);
       return (
         day.getDate() === issueDate.getDate() &&
@@ -226,7 +237,7 @@ export default function AccountPage() {
             <CardContent className="p-0">
               {latestIssues.length > 0 ? (
                 <div className="divide-y divide-gray-100">
-                  {latestIssues.map((issue) => (
+                  {latestIssues.map((issue: ProcessedIssue) => (
                     <div
                       key={issue.id}
                       className="p-4 hover:bg-gray-50 transition-colors"
@@ -375,7 +386,7 @@ export default function AccountPage() {
             <CardContent className="p-4 pt-2">
               {filteredIssues.length > 0 ? (
                 <div className="space-y-4 mt-2">
-                  {filteredIssues.map((issue) => (
+                  {filteredIssues.map((issue: ProcessedIssue) => (
                     <div
                       key={issue.id}
                       className="flex items-center justify-between p-3 hover:bg-gray-50 rounded-md border border-gray-100 transition-colors"
