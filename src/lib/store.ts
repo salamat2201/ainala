@@ -15,8 +15,18 @@ export const store = configureStore({
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({
       serializableCheck: {
-        ignoredActions: ["issues/createIssue/pending"],
-        ignoredActionPaths: ["meta.arg.photos"],
+        // Ignore these specific action types
+        ignoredActions: [
+          "issues/createIssue/pending",
+          "issues/updateIssue/pending"
+        ],
+        // Ignore these specific paths in actions
+        ignoredActionPaths: [
+          "meta.arg.photos",
+          "meta.arg.data.photos",
+          "payload.photos"
+        ],
+        // Ignore these paths in the state
         ignoredPaths: ["issues.currentData"],
       },
     }).concat(api.middleware),

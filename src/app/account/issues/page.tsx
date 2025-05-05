@@ -1,3 +1,4 @@
+// src/app/account/issues/page.tsx
 "use client";
 
 import { useState, useEffect } from "react";
@@ -134,7 +135,6 @@ export default function IssuesPage() {
 
   useEffect(() => {
     if (successMessage && isSubmitting === false) {
-      // Refresh user issues after successful deletion
       dispatch(fetchUserIssues());
     }
   }, [successMessage, isSubmitting, dispatch]);
@@ -209,12 +209,12 @@ export default function IssuesPage() {
         title: issue.title,
         description: issue.description,
         status: statusMap[issue.status] || issue.status,
-        category: issue.category.id.toString(),
+        category: issue.category?.id?.toString() || "",
         createdAt: issue.created_at,
-        userName: `${issue.user.name} ${issue.user.surname || ""}`.trim(),
+        userName: `${issue?.user?.name} ${issue?.user?.surname || ""}`.trim(),
         userId: issue.user_id.toString(),
         photo: issue.photos && issue.photos.length > 0 ? issue.photos[0] : "",
-        city: issue.location.city?.name || "",
+        city: issue.location?.city?.name || "",
         district: "",
         likes: issue.likes?.count || 0,
         comments: issue.comments_count || 0,

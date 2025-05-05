@@ -1,8 +1,4 @@
 // src/features/issues/types.ts
-export interface Category {
-  id: number;
-  name: string;
-}
 
 export interface District {
   id: number;
@@ -98,14 +94,72 @@ export interface UserIssuesResponse {
   };
 }
 
+interface Category {
+  id: number;
+  name: string;
+}
+
+interface LocationCoordinates {
+  lat: string;
+  lng: string;
+}
+
+interface Location {
+  city: { id: number; name: string };
+  district: { id: number; name: string };
+  address: string;
+  coordinates: LocationCoordinates;
+}
+
+interface Likes {
+  liked_by_user: boolean;
+  count: number;
+}
+
+interface User {
+  name: string;
+  surname: string;
+  email: string;
+  avatar: string;
+}
+
+export interface ProblemResponse {
+  problem_id: number;
+  user_id: number;
+  title: string;
+  description: string;
+  category: Category;
+  location: Location;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  photos: string[];
+  likes: Likes;
+  comments_count: number;
+  user: User;
+}
+
+export interface ProblemWrapper {
+  problem: UserIssue;
+}
+
+export type IssueData = ProblemResponse | ProblemWrapper;
+
 export interface IssuesState {
   resources: ProblemResources | null;
   userIssues: UserIssuesResponse | null;
-  currentIssue: any | null;
+  currentIssue: IssueData | null;
+  issuesById: Record<string, IssueData>;
   isLoadingResources: boolean;
   isLoadingIssues: boolean;
   isLoadingIssue: boolean;
   isSubmitting: boolean;
   error: string | null;
   successMessage: string | null;
+  lastFetchedAt: number | null;
+}
+
+export interface UpdateIssueResponse {
+  status: boolean;
+  problem: UserIssue;
 }

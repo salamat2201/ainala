@@ -5,6 +5,8 @@ import {
   CreateIssueResponse,
   ProblemResources,
   UserIssuesResponse,
+  ProblemResponse,
+  UpdateIssueResponse
 } from "./types";
 
 // Fetch problem resources (categories, cities, districts)
@@ -31,10 +33,12 @@ export const createIssue = async (
   formData.append("district_id", issueData.district_id.toString());
   formData.append("address", issueData.address);
 
-  // Append each photo
-  issueData.photos.forEach((photo) => {
-    formData.append("photos[]", photo);
-  });
+  // Append each photo with the correct field name format
+  if (issueData.photos && issueData.photos.length > 0) {
+    issueData.photos.forEach((photo, index) => {
+      formData.append(`photos[${index}]`, photo);
+    });
+  }
 
   const response = await api.post("/problems", formData, {
     headers: {
@@ -54,16 +58,17 @@ export const deleteIssue = async (
 };
 
 // Get issue by ID
-export const getIssueById = async (issueId: string): Promise<any> => {
+export const getIssueById = async (issueId: string): Promise<ProblemResponse> => {
   const response = await api.get(`/problems/${issueId}`);
   return response.data;
 };
+
 
 // Update issue
 export const updateIssue = async (issueData: {
   id: string;
   data: Partial<CreateIssueRequest>;
-}): Promise<any> => {
+}): Promise<UpdateIssueResponse> => {
   const { id, data } = issueData;
 
   // We need to use FormData to upload files
@@ -79,10 +84,10 @@ export const updateIssue = async (issueData: {
     formData.append("district_id", data.district_id.toString());
   if (data.address) formData.append("address", data.address);
 
-  // Append photos if they exist
+  // Append photos if they exist with the correct field name format
   if (data.photos && data.photos.length > 0) {
-    data.photos.forEach((photo) => {
-      formData.append("photos[]", photo);
+    data.photos.forEach((photo, index) => {
+      formData.append(`photos[${index}]`, photo);
     });
   }
 

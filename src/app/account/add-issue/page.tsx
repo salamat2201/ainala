@@ -1,3 +1,4 @@
+// src/app/account/add-issue/page.tsx
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
@@ -47,7 +48,12 @@ import {
   resetIssueState,
   getIssueById,
   updateIssue,
+  clearCurrentIssue,
+  selectIssueById,
 } from "@/features/issues/issuesSlice";
+import {
+  IssueData
+} from "@/features/issues/types";
 
 export default function AddIssuePage() {
   const router = useRouter();
@@ -65,6 +71,12 @@ export default function AddIssuePage() {
 
   const isEditMode = !!issueId;
 
+  // Always call the hook unconditionally, then conditionally use its result
+  const selectedIssue = useAppSelector((state) =>
+    issueId ? selectIssueById(state, issueId) : null
+  );
+  const cachedIssue = issueId ? selectedIssue : null;
+
   useEffect(() => {
     if (!resources && !isLoadingResources) {
       dispatch(fetchProblemResources());
@@ -72,10 +84,20 @@ export default function AddIssuePage() {
   }, [dispatch, resources, isLoadingResources]);
 
   useEffect(() => {
-    if (issueId) {
-      dispatch(getIssueById(issueId));
+    if (isEditMode) {
+      if (!cachedIssue && !isLoadingIssue) {
+        dispatch(getIssueById(issueId));
+      }
+    } else {
+      dispatch(clearCurrentIssue());
     }
-  }, [issueId, dispatch]);
+
+    return () => {
+      if (!isEditMode) {
+        dispatch(clearCurrentIssue());
+      }
+    };
+  }, [issueId, dispatch, cachedIssue, isLoadingIssue, isEditMode]);
 
   useEffect(() => {
     if (successMessage && !isSubmitting) {
@@ -87,14 +109,18 @@ export default function AddIssuePage() {
     }
   }, [successMessage, isSubmitting, router, dispatch]);
 
-  if (isLoadingResources || (isEditMode && isLoadingIssue)) {
+  if (isLoadingResources || (isEditMode && isLoadingIssue && !cachedIssue)) {
     return <IssueFormSkeleton />;
   }
 
   return (
     <div className="bg-gray-50 py-6">
       <div className="container max-w-[1200px] px-[15px] mx-auto space-y-6">
-        <IssueForm isEditMode={isEditMode} issueId={issueId} />
+        <IssueForm
+          isEditMode={isEditMode}
+          issueId={issueId}
+          cachedIssue={cachedIssue || currentIssue}
+        />
       </div>
     </div>
   );
@@ -140,17 +166,18 @@ const issueSchema = z.object({
 
 type FormData = z.infer<typeof issueSchema>;
 
-function IssueForm({
-  isEditMode,
-  issueId,
-}: {
+interface IssueFormProps {
   isEditMode: boolean;
   issueId: string | null;
-}) {
+  cachedIssue: IssueData | null; // Changed from ProblemResponse | null to IssueData | null
+}
+
+function IssueForm({ isEditMode, issueId, cachedIssue }: IssueFormProps) {
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const { resources, isSubmitting, error, successMessage, currentIssue } =
-    useAppSelector((state) => state.issues);
+  const { resources, isSubmitting, error, successMessage } = useAppSelector(
+    (state) => state.issues
+  );
   const [photos, setPhotos] = useState<File[]>([]);
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
 
@@ -166,24 +193,41 @@ function IssueForm({
     },
   });
 
-  // Populate form with issue data when in edit mode
   useEffect(() => {
-    if (isEditMode && currentIssue && currentIssue.problem) {
-      form.reset({
-        title: currentIssue.problem.title || "",
-        category_id: currentIssue.problem.category_id?.toString() || "",
-        description: currentIssue.problem.description || "",
-        city_id: currentIssue.problem.city_id?.toString() || "",
-        district_id: currentIssue.problem.district_id?.toString() || "",
-        address: currentIssue.problem.address || "",
-      });
-
-      // Set photo previews if they exist
-      if (currentIssue.photos && currentIssue.photos.length > 0) {
-        setPreviewUrls(currentIssue.photos);
+    if (isEditMode && cachedIssue) {
+      if ('problem' in cachedIssue) {
+        // This is a ProblemWrapper containing a UserIssue
+        const issueData = cachedIssue.problem;
+        
+        form.reset({
+          title: issueData.title || "",
+          category_id: issueData.category?.id?.toString() || "",
+          description: issueData.description || "",
+          city_id: issueData.location?.city?.id?.toString() || "",
+          district_id: "", // UserIssue doesn't have district in its location
+          address: issueData.location?.address || "",
+        });
+        
+        if (issueData.photos && issueData.photos.length > 0) {
+          setPreviewUrls(issueData.photos);
+        }
+      } else {
+        // This is a ProblemResponse
+        form.reset({
+          title: cachedIssue.title || "",
+          category_id: cachedIssue.category?.id?.toString() || "",
+          description: cachedIssue.description || "",
+          city_id: cachedIssue.location?.city?.id?.toString() || "",
+          district_id: cachedIssue.location?.district?.id?.toString() || "",
+          address: cachedIssue.location?.address || "",
+        });
+        
+        if (cachedIssue.photos && cachedIssue.photos.length > 0) {
+          setPreviewUrls(cachedIssue.photos);
+        }
       }
     }
-  }, [currentIssue, form, isEditMode]);
+  }, [cachedIssue, form, isEditMode]);
 
   const selectedCity = form.watch("city_id");
 
@@ -239,13 +283,45 @@ function IssueForm({
     } catch (err: unknown) {
       console.error("Error with issue operation:", err);
 
-      // Type assertion to avoid TypeScript errors
-      const errorObj = err as { message?: string };
+      let errorMessage = "Error performing operation. Please try again.";
+
+      if (err && typeof err === "object") {
+        const errorObj = err as Record<string, unknown>;
+
+        if (typeof errorObj.message === "string") {
+          errorMessage = errorObj.message;
+        } else if (errorObj.error) {
+          if (typeof errorObj.error === "string") {
+            errorMessage = errorObj.error;
+          } else if (
+            typeof errorObj.error === "object" &&
+            errorObj.error &&
+            "message" in errorObj.error &&
+            typeof errorObj.error.message === "string"
+          ) {
+            errorMessage = errorObj.error.message;
+          }
+        } else if (
+          errorObj.data &&
+          typeof errorObj.data === "object" &&
+          errorObj.data &&
+          "message" in errorObj.data &&
+          typeof errorObj.data.message === "string"
+        ) {
+          errorMessage = errorObj.data.message;
+        } else if (
+          errorObj.data &&
+          typeof errorObj.data === "object" &&
+          errorObj.data &&
+          "error" in errorObj.data &&
+          typeof errorObj.data.error === "string"
+        ) {
+          errorMessage = errorObj.data.error;
+        }
+      }
+
       form.setError("root", {
-        message:
-          errorObj && errorObj.message
-            ? String(errorObj.message)
-            : "Error performing operation. Please try again.",
+        message: errorMessage,
       });
     }
   };
@@ -271,13 +347,24 @@ function IssueForm({
     }
   };
 
-  // Safely convert error to string using type assertion
-  const errorMessage =
-    typeof error === "string"
-      ? error
-      : error && typeof error === "object"
-      ? String((error as { message?: string }).message || "")
-      : "";
+  const getErrorMessage = (error: unknown): string => {
+    if (typeof error === "string") {
+      return error;
+    }
+
+    if (
+      error &&
+      typeof error === "object" &&
+      "message" in (error as Record<string, unknown>)
+    ) {
+      const err = error as { message: string };
+      return err.message;
+    }
+
+    return "";
+  };
+
+  const errorMessage = getErrorMessage(error);
 
   return (
     <>
