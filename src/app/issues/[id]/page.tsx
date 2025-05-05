@@ -1,7 +1,7 @@
+// src/app/issues/[id]/page.tsx
 "use client";
 
-import React from "react";
-import { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -38,18 +38,19 @@ import CommentForm from "@/components/comments/CommentForm";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { Skeleton } from "@/components/ui/skeleton";
-
+import { use } from "react";
 mapboxgl.accessToken =
   "pk.eyJ1IjoibWVpcm1hbi1pcy1yZWF0b3IiLCJhIjoiY2x5NjVnajRtMDc0ZjJsc2F3N2Q0NDRzbSJ9.13Tc_KoZqw1j0Fo79Eo1iw";
 
-export default function IssueDetailPage({
+export default function IssuePage({
   params,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
+  const { id } = use(params);
+  const issueId = id;
   const dispatch = useAppDispatch();
   const router = useRouter();
-  const issueId = React.use(params).id;
   const { currentIssue, isLoadingIssue, error } = useAppSelector(
     (state) => state.issues
   );
@@ -505,7 +506,7 @@ export default function IssueDetailPage({
                 <CardContent className="p-4">
                   {issue.photos && issue.photos.length > 0 ? (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      {issue.photos.map((photo, index) => (
+                      {issue.photos.map((photo: string, index: number) => (
                         <div
                           key={index}
                           className="relative aspect-video rounded-md overflow-hidden border border-gray-200 shadow-sm"
@@ -586,20 +587,22 @@ export default function IssueDetailPage({
 
                     {issue.report?.photos && issue.report.photos.length > 0 ? (
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        {issue.report.photos.map((photo, index) => (
-                          <div
-                            key={index}
-                            className="relative aspect-video rounded-md overflow-hidden border border-gray-200 shadow-sm"
-                          >
-                            <Image
-                              src={photo}
-                              alt={`Фото решения ${index + 1}`}
-                              fill
-                              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                              className="object-cover"
-                            />
-                          </div>
-                        ))}
+                        {issue.report.photos.map(
+                          (photo: string, index: number) => (
+                            <div
+                              key={index}
+                              className="relative aspect-video rounded-md overflow-hidden border border-gray-200 shadow-sm"
+                            >
+                              <Image
+                                src={photo}
+                                alt={`Фото решения ${index + 1}`}
+                                fill
+                                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                                className="object-cover"
+                              />
+                            </div>
+                          )
+                        )}
                       </div>
                     ) : (
                       <div className="text-center py-8 bg-gray-50 rounded-lg">

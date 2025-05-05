@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -34,10 +34,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAppSelector, useAppDispatch } from "@/lib/store";
 import {
-  formatDate,
-  getCategoryName,
-  getStatusName,
-  getCityDistricts,
+  formatDate
 } from "@/lib/utils";
 import {
   Popover,
@@ -48,10 +45,17 @@ import { format } from "date-fns";
 import { useToast } from "@/components/ui/use-toast";
 import {
   fetchProblemResources,
-  fetchIssues,
   likeIssue,
 } from "@/features/issues/issuesSlice";
 import { fetchIssuesList } from "@/features/issues/issuesService";
+import { 
+  Issue, 
+  IssueFilters, 
+  IssueStatus, 
+  City, 
+  Category, 
+  District 
+} from "@/features/issues/types";
 
 export default function IssuesPage() {
   const dispatch = useAppDispatch();
@@ -68,8 +72,8 @@ export default function IssuesPage() {
   const [dateTo, setDateTo] = useState<Date | undefined>(undefined);
   const [dateRange, setDateRange] = useState<"from" | "to">("from");
   const [calendarDate, setCalendarDate] = useState<Date>(new Date());
-  const [currentTab, setCurrentTab] = useState("in_progress");
-  const [issues, setIssues] = useState<any[]>([]);
+  const [currentTab, setCurrentTab] = useState<IssueStatus>("in_progress");
+  const [issues, setIssues] = useState<Issue[]>([]);
   const [totalPages, setTotalPages] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -80,23 +84,35 @@ export default function IssuesPage() {
     dispatch(fetchProblemResources());
   }, [dispatch]);
 
-  useEffect(() => {
-    fetchIssues();
-  }, [
-    currentTab,
-    selectedCategory,
-    selectedCity,
-    selectedDistrict,
-    searchQuery,
-    dateFrom,
-    dateTo,
-    currentPage,
-  ]);
+  const getAvailableDistricts = () => {
+    if (selectedCity === "all" || !resources) {
+      return [];
+    }
 
-  const fetchIssues = async () => {
+    const cityData = resources.cities.find(
+      (city: City) => city.id.toString() === selectedCity
+    );
+
+    return cityData ? cityData.districts : [];
+  };
+
+  const getCityLabel = (cityId: string) => {
+    if (!resources) return "Выберите город";
+
+    const city = resources.cities.find((c: City) => c.id.toString() === cityId);
+    return city ? city.name : "Выберите город";
+  };
+
+  const getDistrictLabel = (districtId: string) => {
+    const districts = getAvailableDistricts();
+    const district = districts.find((d: District) => d.id.toString() === districtId);
+    return district ? district.name : "Выберите район";
+  };
+
+  const fetchIssues = useCallback(async () => {
     try {
       setIsLoading(true);
-      const filters = {
+      const filters: IssueFilters = {
         status: currentTab,
         category_id: selectedCategory !== "all" ? selectedCategory : undefined,
         city_id: selectedCity !== "all" ? selectedCity : undefined,
@@ -114,14 +130,14 @@ export default function IssuesPage() {
       const initialLikeCounts: Record<string, number> = {};
       const initialLikedStatus: Record<string, boolean> = {};
 
-      response.data.forEach((issue: any) => {
+      response.data.forEach((issue: Issue) => {
         initialLikeCounts[issue.problem_id] = issue.likes.count;
         initialLikedStatus[issue.problem_id] = issue.likes.liked_by_user;
       });
 
       setLikeCounts(initialLikeCounts);
       setLikedIssues(initialLikedStatus);
-    } catch (error) {
+    } catch {
       toast({
         title: "Ошибка",
         description:
@@ -131,19 +147,31 @@ export default function IssuesPage() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [
+    currentTab,
+    selectedCategory,
+    selectedCity,
+    selectedDistrict,
+    searchQuery,
+    dateFrom,
+    dateTo,
+    currentPage,
+    toast
+  ]);
 
-  const getAvailableDistricts = () => {
-    if (selectedCity === "all" || !resources) {
-      return [];
-    }
-
-    const cityData = resources.cities.find(
-      (city) => city.id.toString() === selectedCity
-    );
-
-    return cityData ? cityData.districts : [];
-  };
+  useEffect(() => {
+    fetchIssues();
+  }, [
+    currentTab,
+    selectedCategory,
+    selectedCity,
+    selectedDistrict,
+    searchQuery,
+    dateFrom,
+    dateTo,
+    currentPage,
+    fetchIssues
+  ]);
 
   const handleLike = async (issueId: string) => {
     if (!isAuthenticated) {
@@ -167,7 +195,7 @@ export default function IssuesPage() {
       }));
 
       await dispatch(likeIssue(issueId)).unwrap();
-    } catch (error) {
+    } catch {
       setLikedIssues((prev) => ({
         ...prev,
         [issueId]: !prev[issueId],
@@ -185,19 +213,6 @@ export default function IssuesPage() {
         variant: "destructive",
       });
     }
-  };
-
-  const getCityLabel = (cityId: string) => {
-    if (!resources) return "Выберите город";
-
-    const city = resources.cities.find((c) => c.id.toString() === cityId);
-    return city ? city.name : "Выберите город";
-  };
-
-  const getDistrictLabel = (districtId: string) => {
-    const districts = getAvailableDistricts();
-    const district = districts.find((d) => d.id.toString() === districtId);
-    return district ? district.name : "Выберите район";
   };
 
   const handleCityChange = (city: string) => {
@@ -233,7 +248,7 @@ export default function IssuesPage() {
   };
 
   const handleTabChange = (value: string) => {
-    setCurrentTab(value);
+    setCurrentTab(value as IssueStatus);
     setCurrentPage(1);
   };
 
@@ -307,7 +322,7 @@ export default function IssuesPage() {
   const categories = resources?.categories
     ? [
         { value: "all", label: "Все категории" },
-        ...resources.categories.map((category) => ({
+        ...resources.categories.map((category: Category) => ({
           value: category.id,
           label: category.name,
         })),
@@ -472,7 +487,7 @@ export default function IssuesPage() {
                   Все города
                 </SelectItem>
                 {resources?.cities &&
-                  resources.cities.map((city) => (
+                  resources.cities.map((city: City) => (
                     <SelectItem
                       key={city.id}
                       value={city.id.toString()}
@@ -506,7 +521,7 @@ export default function IssuesPage() {
                   >
                     Все районы
                   </SelectItem>
-                  {getAvailableDistricts().map((district) => (
+                  {getAvailableDistricts().map((district: District) => (
                     <SelectItem
                       key={district.id}
                       value={district.id.toString()}

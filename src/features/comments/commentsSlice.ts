@@ -31,6 +31,16 @@ interface CommentsState {
   success: boolean;
 }
 
+// Define a type for API errors
+interface ApiError {
+  response?: {
+    data?: {
+      message?: string;
+    };
+  };
+  message?: string;
+}
+
 const initialState: CommentsState = {
   items: [],
   isLoading: false,
@@ -55,9 +65,10 @@ export const fetchComments = createAsyncThunk(
   async (problemId: string, { rejectWithValue }) => {
     try {
       return await commentsService.getComments(problemId);
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const typedError = error as ApiError;
       return rejectWithValue(
-        error.response?.data?.message || "Failed to fetch comments"
+        typedError.response?.data?.message || "Failed to fetch comments"
       );
     }
   }
@@ -68,9 +79,10 @@ export const addComment = createAsyncThunk(
   async (data: { problem_id: number; text: string }, { rejectWithValue }) => {
     try {
       return await commentsService.createComment(data);
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const typedError = error as ApiError;
       return rejectWithValue(
-        error.response?.data?.message || "Failed to add comment"
+        typedError.response?.data?.message || "Failed to add comment"
       );
     }
   }
@@ -81,9 +93,10 @@ export const editComment = createAsyncThunk(
   async (data: { id: string; text: string }, { rejectWithValue }) => {
     try {
       return await commentsService.updateComment(data.id, { text: data.text });
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const typedError = error as ApiError;
       return rejectWithValue(
-        error.response?.data?.message || "Failed to update comment"
+        typedError.response?.data?.message || "Failed to update comment"
       );
     }
   }
@@ -94,9 +107,10 @@ export const removeComment = createAsyncThunk(
   async (id: string, { rejectWithValue }) => {
     try {
       return await commentsService.deleteComment(id);
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const typedError = error as ApiError;
       return rejectWithValue(
-        error.response?.data?.message || "Failed to delete comment"
+        typedError.response?.data?.message || "Failed to delete comment"
       );
     }
   }
@@ -107,9 +121,10 @@ export const likeComment = createAsyncThunk(
   async (id: string, { rejectWithValue }) => {
     try {
       return await commentsService.likeComment(id);
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const typedError = error as ApiError;
       return rejectWithValue(
-        error.response?.data?.message || "Failed to like comment"
+        typedError.response?.data?.message || "Failed to like comment"
       );
     }
   }

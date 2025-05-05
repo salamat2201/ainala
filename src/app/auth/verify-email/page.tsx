@@ -23,7 +23,6 @@ import {
 export default function VerifyEmailPage() {
   const [code, setCode] = useState("");
   const [email, setEmail] = useState("");
-  const [resending, setResending] = useState(false);
   const { verify, isLoading, error } = useAuth();
 
   useEffect(() => {
@@ -36,15 +35,6 @@ export default function VerifyEmailPage() {
   const handleComplete = async (value: string) => {
     if (value.length === 6 && email) {
       await verify({ email, verification_code: parseInt(value) });
-    }
-  };
-
-  const handleResendCode = async () => {
-    setResending(true);
-    try {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-    } finally {
-      setResending(false);
     }
   };
 

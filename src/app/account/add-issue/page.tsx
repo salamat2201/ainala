@@ -52,10 +52,12 @@ import {
   selectIssueById,
 } from "@/features/issues/issuesSlice";
 import {
-  IssueData, 
-  UserIssue,
+  IssueData,
   District,
-  City
+  City,
+  Category,
+  UserIssue,
+  ProblemResponse,
 } from "@/features/issues/types";
 
 export default function AddIssuePage() {
@@ -74,7 +76,6 @@ export default function AddIssuePage() {
 
   const isEditMode = !!issueId;
 
-  // Always call the hook unconditionally, then conditionally use its result
   const selectedIssue = useAppSelector((state) =>
     issueId ? selectIssueById(state, issueId) : null
   );
@@ -88,7 +89,7 @@ export default function AddIssuePage() {
 
   useEffect(() => {
     if (isEditMode) {
-      if (!cachedIssue && !isLoadingIssue) {
+      if (!cachedIssue && !isLoadingIssue && issueId) {
         dispatch(getIssueById(issueId));
       }
     } else {
@@ -104,7 +105,6 @@ export default function AddIssuePage() {
 
   useEffect(() => {
     if (successMessage && !isSubmitting) {
-      console.log("Redirecting to issues page...");
       setTimeout(() => {
         router.push("/account/issues");
         dispatch(resetIssueState());
@@ -198,36 +198,30 @@ function IssueForm({ isEditMode, issueId, cachedIssue }: IssueFormProps) {
 
   useEffect(() => {
     if (isEditMode && cachedIssue) {
-      if ('problem' in cachedIssue) {
-        // This is a ProblemWrapper containing a UserIssue
-        const issueData = cachedIssue.problem;
-        
-        form.reset({
-          title: issueData.title || "",
-          category_id: issueData.category?.id?.toString() || "",
-          description: issueData.description || "",
-          city_id: issueData.location?.city?.id?.toString() || "",
-          district_id: "", // UserIssue doesn't have district in its location
-          address: issueData.location?.address || "",
-        });
-        
-        if (issueData.photos && issueData.photos.length > 0) {
-          setPreviewUrls(issueData.photos);
-        }
+      let issueData: UserIssue | ProblemResponse;
+
+      if ("problem" in cachedIssue && cachedIssue.problem) {
+        // Handle ProblemWrapper
+        issueData = cachedIssue.problem;
+      } else if ("data" in cachedIssue && cachedIssue.data) {
+        // Handle ProblemResponseWithData
+        issueData = cachedIssue.data;
       } else {
-        // This is a ProblemResponse
-        form.reset({
-          title: cachedIssue.title || "",
-          category_id: cachedIssue.category?.id?.toString() || "",
-          description: cachedIssue.description || "",
-          city_id: cachedIssue.location?.city?.id?.toString() || "",
-          district_id: cachedIssue.location?.district?.id?.toString() || "",
-          address: cachedIssue.location?.address || "",
-        });
-        
-        if (cachedIssue.photos && cachedIssue.photos.length > 0) {
-          setPreviewUrls(cachedIssue.photos);
-        }
+        // Handle ProblemResponse directly
+        issueData = cachedIssue as ProblemResponse;
+      }
+
+      form.reset({
+        title: issueData.title || "",
+        category_id: issueData.category?.id?.toString() || "",
+        description: issueData.description || "",
+        city_id: issueData.location?.city?.id?.toString() || "",
+        district_id: issueData.location?.district?.id?.toString() || "",
+        address: issueData.location?.address || "",
+      });
+
+      if (issueData.photos && issueData.photos.length > 0) {
+        setPreviewUrls(issueData.photos);
       }
     }
   }, [cachedIssue, form, isEditMode]);
@@ -249,14 +243,8 @@ function IssueForm({ isEditMode, issueId, cachedIssue }: IssueFormProps) {
     }
   }, [selectedCity, form]);
 
-  useEffect(() => {
-    if (successMessage) {
-      console.log("Success message detected in form:", successMessage);
-    }
-  }, [successMessage, router]);
-
   const onSubmit = async (data: FormData) => {
-    if (photos.length === 0 && !isEditMode) {
+    if (photos.length === 0 && !isEditMode && previewUrls.length === 0) {
       form.setError("root", {
         message: "Пожалуйста, загрузите хотя бы одну фотографию проблемы",
       });
@@ -281,11 +269,8 @@ function IssueForm({ isEditMode, issueId, cachedIssue }: IssueFormProps) {
       } else {
         await dispatch(createIssue(submissionData)).unwrap();
       }
-      console.log("Issue operation successful, navigating...");
       router.push("/account/issues");
     } catch (err: unknown) {
-      console.error("Error with issue operation:", err);
-
       let errorMessage = "Error performing operation. Please try again.";
 
       if (err && typeof err === "object") {
@@ -300,26 +285,30 @@ function IssueForm({ isEditMode, issueId, cachedIssue }: IssueFormProps) {
             typeof errorObj.error === "object" &&
             errorObj.error &&
             "message" in errorObj.error &&
-            typeof errorObj.error.message === "string"
+            typeof (errorObj.error as Record<string, unknown>).message ===
+              "string"
           ) {
-            errorMessage = errorObj.error.message;
+            errorMessage = (errorObj.error as Record<string, unknown>)
+              .message as string;
           }
         } else if (
           errorObj.data &&
           typeof errorObj.data === "object" &&
           errorObj.data &&
-          "message" in errorObj.data &&
-          typeof errorObj.data.message === "string"
+          "message" in (errorObj.data as Record<string, unknown>) &&
+          typeof (errorObj.data as Record<string, unknown>).message === "string"
         ) {
-          errorMessage = errorObj.data.message;
+          errorMessage = (errorObj.data as Record<string, unknown>)
+            .message as string;
         } else if (
           errorObj.data &&
           typeof errorObj.data === "object" &&
           errorObj.data &&
-          "error" in errorObj.data &&
-          typeof errorObj.data.error === "string"
+          "error" in (errorObj.data as Record<string, unknown>) &&
+          typeof (errorObj.data as Record<string, unknown>).error === "string"
         ) {
-          errorMessage = errorObj.data.error;
+          errorMessage = (errorObj.data as Record<string, unknown>)
+            .error as string;
         }
       }
 
@@ -441,8 +430,10 @@ function IssueForm({ isEditMode, issueId, cachedIssue }: IssueFormProps) {
                             </SelectTrigger>
                             <SelectContent className="z-50 min-w-[8rem] overflow-hidden rounded-md border border-gray-200 bg-white p-1 text-gray-900 shadow-md">
                               {resources?.categories
-                                .filter((category: any) => category.id !== null)
-                                .map((category: any) => (
+                                .filter(
+                                  (category: Category) => category.id !== null
+                                )
+                                .map((category: Category) => (
                                   <SelectItem
                                     key={category.id}
                                     value={category.id.toString()}

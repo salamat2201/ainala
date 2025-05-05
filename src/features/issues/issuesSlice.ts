@@ -1,3 +1,4 @@
+// src/features/issues/issuesSlice.ts
 import {
   createSlice,
   createAsyncThunk,
@@ -9,8 +10,9 @@ import {
   CreateIssueRequest,
   IssuesState,
   IssueFilters,
-  IssueStatus,
-  Comment,
+  UserIssue,
+  IssueData,
+  ProblemResponseWithData,
 } from "./types";
 import { RootState } from "@/lib/store";
 
@@ -150,7 +152,7 @@ export const getIssueById = createAsyncThunk(
 
     if (state.issues.userIssues && state.issues.userIssues.data) {
       const issueFromList = state.issues.userIssues.data.find(
-        (issue) => issue.problem_id.toString() === issueId
+        (issue: UserIssue) => issue.problem_id.toString() === issueId
       );
 
       if (issueFromList) {
@@ -366,7 +368,7 @@ const issuesSlice = createSlice({
             issue.problem.likes = likeStatus;
           } else if ("data" in issue) {
             issue.data.likes = likeStatus;
-          } else {
+          } else if ("problem_id" in issue) {
             issue.likes = likeStatus;
           }
         }
@@ -422,7 +424,7 @@ const issuesSlice = createSlice({
         state.lastFetchedAt = Date.now();
 
         if (action.payload && action.payload.data) {
-          action.payload.data.forEach((issue) => {
+          action.payload.data.forEach((issue: UserIssue) => {
             state.issuesById[issue.problem_id.toString()] = { problem: issue };
           });
         }
@@ -464,11 +466,19 @@ const issuesSlice = createSlice({
           state.currentIssue = action.payload.data;
         }
 
-        const issueData = action.payload.data;
-        const problemId =
-          "problem" in issueData
-            ? issueData.problem.problem_id.toString()
-            : issueData.problem_id.toString();
+        const issueData = action.payload.data as IssueData;
+        let problemId: string;
+
+        if ("problem" in issueData) {
+          problemId = issueData.problem.problem_id.toString();
+        } else if ("data" in issueData && issueData.data) {
+          problemId = issueData.data.problem_id.toString();
+        } else if ("problem_id" in issueData) {
+          problemId = issueData.problem_id.toString();
+        } else {
+          // Skip saving if we can't determine the problem_id
+          return;
+        }
 
         state.issuesById[problemId] = issueData;
       })
@@ -484,10 +494,14 @@ const issuesSlice = createSlice({
         state.isLoadingIssue = false;
         state.currentIssue = action.payload.data;
 
-        if (action.payload.data && action.payload.data.data) {
-          const issueData = action.payload.data.data;
-          const problemId = issueData.problem_id.toString();
-          state.issuesById[problemId] = issueData;
+        if (action.payload.data && "data" in action.payload.data) {
+          const responseWithData = action.payload
+            .data as ProblemResponseWithData;
+          if (responseWithData.data) {
+            const issueData = responseWithData.data;
+            const problemId = issueData.problem_id.toString();
+            state.issuesById[problemId] = responseWithData;
+          }
         }
       })
       .addCase(fetchPublicIssueById.rejected, (state, action) => {
@@ -532,7 +546,8 @@ const issuesSlice = createSlice({
 
         if (action.payload && action.payload.data) {
           action.payload.data.forEach((issue) => {
-            state.issuesById[issue.problem_id.toString()] = issue;
+            state.issuesById[issue.problem_id.toString()] =
+              issue as unknown as IssueData;
           });
         }
       })
@@ -548,9 +563,9 @@ const issuesSlice = createSlice({
           const issue = state.issuesById[issueId];
           if ("problem" in issue) {
             issue.problem.likes = newLikeStatus;
-          } else if ("data" in issue) {
+          } else if ("data" in issue && issue.data) {
             issue.data.likes = newLikeStatus;
-          } else {
+          } else if ("problem_id" in issue) {
             issue.likes = newLikeStatus;
           }
         }
