@@ -78,7 +78,7 @@ export default function CommentList({ problemId }: CommentListProps) {
     return (
       <div className="text-center py-8 bg-gray-50 rounded-lg">
         <p className="text-gray-500">
-          No comments yet. Be the first to comment!
+          Пока нет комментариев. Будьте первым, кто оставит комментарий!
         </p>
       </div>
     );
@@ -88,6 +88,15 @@ export default function CommentList({ problemId }: CommentListProps) {
   const sortedComments = [...comments].sort((a, b) => {
     return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
   });
+
+  const isOwnerOf = (comment: Comment) => {
+    if (!user) return false;
+
+    const commentUserId = String(comment.user_id);
+    const currentUserId = user.id;
+
+    return commentUserId === currentUserId;
+  };
 
   return (
     <div className="space-y-6">
@@ -108,16 +117,26 @@ export default function CommentList({ problemId }: CommentListProps) {
             <>
               <div className="flex items-start gap-3 mb-3">
                 <Avatar className="h-10 w-10 rounded-full overflow-hidden flex-shrink-0">
-                  {comment.user?.photo_url || comment.photo_url ? (
+                  {comment.photo_url ||
+                  (comment.user && comment.user.photo_url) ? (
                     <AvatarImage
-                      src={comment.user?.photo_url || comment.photo_url}
-                      alt={comment.user?.name || (comment.name as string)}
+                      src={
+                        comment.photo_url ||
+                        (comment.user && comment.user.photo_url)
+                      }
+                      alt={
+                        comment.name ||
+                        (comment.user && comment.user.name) ||
+                        "User"
+                      }
                     />
                   ) : (
                     <AvatarFallback className="bg-blue-500 text-white">
-                      {(comment.user?.name || (comment.name as string))
-                        .charAt(0)
-                        .toUpperCase() || "U"}
+                      {comment.name || (comment.user && comment.user.name)
+                        ? (comment.name || (comment.user && comment.user.name))
+                            .charAt(0)
+                            .toUpperCase()
+                        : "U"}
                     </AvatarFallback>
                   )}
                 </Avatar>
@@ -125,10 +144,14 @@ export default function CommentList({ problemId }: CommentListProps) {
                 <div className="flex-1">
                   <div className="flex justify-between">
                     <h4 className="font-medium text-gray-900">
-                      {comment.user?.name || (comment.name as string)}
-                      {(comment.user?.surname || (comment.surname as string)) &&
+                      {comment.name ||
+                        (comment.user && comment.user.name) ||
+                        "User"}
+                      {(comment.surname ||
+                        (comment.user && comment.user.surname)) &&
                         ` ${
-                          comment.user?.surname || (comment.surname as string)
+                          comment.surname ||
+                          (comment.user && comment.user.surname)
                         }`}
                     </h4>
                     <span className="text-xs text-gray-500">
@@ -141,29 +164,27 @@ export default function CommentList({ problemId }: CommentListProps) {
                 </div>
               </div>
 
-              {user &&
-                (user.id === String(comment.user_id) ||
-                  user.id === String(comment.user?.id)) && (
-                  <div className="flex justify-end gap-2 mt-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-blue-600 hover:text-blue-800 h-8 w-8 p-0"
-                      onClick={() => handleEdit(comment)}
-                    >
-                      <FaEdit />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-red-600 hover:text-red-800 h-8 w-8 p-0"
-                      onClick={() => handleDelete(String(comment.id))}
-                      disabled={isSubmitting}
-                    >
-                      <FaTrash />
-                    </Button>
-                  </div>
-                )}
+              {isOwnerOf(comment) && (
+                <div className="flex justify-end gap-2 mt-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-blue-600 hover:text-blue-800 h-8 w-8 p-0"
+                    onClick={() => handleEdit(comment)}
+                  >
+                    <FaEdit />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-red-600 hover:text-red-800 h-8 w-8 p-0"
+                    onClick={() => handleDelete(String(comment.id))}
+                    disabled={isSubmitting}
+                  >
+                    <FaTrash />
+                  </Button>
+                </div>
+              )}
             </>
           )}
         </div>
@@ -172,19 +193,18 @@ export default function CommentList({ problemId }: CommentListProps) {
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogTitle>Вы уверены?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action cannot be undone. This will permanently delete your
-              comment.
+              Это действие нельзя отменить. Комментарий будет навсегда удален.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>Отмена</AlertDialogCancel>
             <AlertDialogAction
               className="bg-red-500 text-white hover:bg-red-600"
               onClick={confirmDelete}
             >
-              Delete
+              Удалить
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
