@@ -163,3 +163,84 @@ export interface UpdateIssueResponse {
   status: boolean;
   problem: UserIssue;
 }
+
+export interface IssueCategory {
+  id: number | null;
+  name: string | null;
+}
+
+export interface IssueLocation {
+  city: {
+    id: number | null;
+    name: string | null;
+  };
+  address: string | null;
+}
+
+export interface IssueUser {
+  name: string;
+  surname: string;
+  email: string;
+  avatar: string;
+}
+
+export interface IssueLikes {
+  liked_by_user: boolean;
+  count: number;
+}
+
+export interface Issue {
+  problem_id: number;
+  user_id: number;
+  title: string;
+  description: string;
+  category: IssueCategory;
+  location: IssueLocation;
+  status: 'pending' | 'in_progress' | 'in_review' | 'done' | 'declined';
+  created_at: string;
+  updated_at: string | null;
+  photos: string[];
+  likes: IssueLikes;
+  comments_count: number;
+  user: IssueUser;
+}
+
+export interface IssueResponse {
+  data: Issue[];
+  links: {
+    first: string;
+    last: string;
+    prev: string | null;
+    next: string | null;
+  };
+  meta: {
+    current_page: number;
+    from: number;
+    last_page: number;
+    links: Array<{
+      url: string | null;
+      label: string;
+      active: boolean;
+    }>;
+    path: string;
+    per_page: number;
+    to: number;
+    total: number;
+    all_problems_count: number;
+    pending_problems_count: number;
+    in_progress_problems_count: number;
+    in_review_problems_count: number;
+    done_problems_count: number;
+    declined_problems_count: number;
+  };
+}
+
+export interface IssueFilters {
+  search?: string;
+  page?: number;
+  category_id?: number[];
+  status?: 'pending' | 'in_progress' | 'in_review' | 'done' | 'declined';
+  sort?: 'asc' | 'desc';
+  from_date?: string;
+  to_date?: string;
+}

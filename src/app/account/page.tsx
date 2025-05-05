@@ -1,6 +1,7 @@
+// src/app/account/page.tsx
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import {
   FaPlusCircle,
@@ -16,58 +17,73 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { useAppSelector } from "@/lib/store";
-import { formatDate } from "@/lib/utils";
+import { useAppSelector, useAppDispatch } from "@/lib/store";
+import { fetchUserIssues } from "@/features/issues/issuesSlice";
+import { formatDate, getStatusName } from "@/lib/utils";
 
 export default function AccountPage() {
+  const dispatch = useAppDispatch();
   const { user } = useAppSelector((state) => state.auth);
+  const { userIssues, isLoadingIssues } = useAppSelector((state) => state.issues);
   const [date, setDate] = useState<Date>(new Date());
 
-  const [issues] = useState([
-    {
-      id: "1",
-      title: "Яма на дороге",
-      description: "Большая яма на пересечении улиц Ленина и Пушкина",
-      status: "done",
-      category: "roads",
-      createdAt: new Date(2023, 3, 15).toISOString(),
-    },
-    {
-      id: "2",
-      title: "Неработающий фонарь",
-      description: "Не горит уличный фонарь на улице Гагарина, 42",
-      status: "progress",
-      category: "lighting",
-      createdAt: new Date(2023, 4, 20).toISOString(),
-    },
-    {
-      id: "3",
-      title: "Сломанная скамейка",
-      description: "Сломана скамейка в парке Горького",
-      status: "to do",
-      category: "parks",
-      createdAt: new Date(2023, 4, 25).toISOString(),
-    },
-  ]);
+  useEffect(() => {
+    dispatch(fetchUserIssues());
+  }, [dispatch]);
 
-  const filteredIssues = issues.filter((issue) => {
-    const issueDate = new Date(issue.createdAt);
-    return (
-      issueDate.getDate() === date.getDate() &&
-      issueDate.getMonth() === date.getMonth() &&
-      issueDate.getFullYear() === date.getFullYear()
-    );
-  });
+  const issuesData = useMemo(() => {
+    if (!userIssues || !userIssues.data) return [];
+    return userIssues.data.map(issue => ({
+      id: issue.problem_id.toString(),
+      title: issue.title,
+      description: issue.description,
+      status: issue.status === 'pending' ? 'to do' : 
+              issue.status === 'in_progress' ? 'progress' :
+              issue.status === 'in_review' ? 'review' :
+              issue.status === 'done' ? 'done' :
+              issue.status === 'declined' ? 'reject' : 'to do',
+      category: issue.category?.id?.toString() || "",
+      createdAt: issue.created_at,
+    }));
+  }, [userIssues]);
 
-  const stats = {
-    total: issues.length,
-    done: issues.filter((issue) => issue.status === "done").length,
-    inProgress: issues.filter((issue) => issue.status === "progress").length,
-    todo: issues.filter((issue) => issue.status === "to do").length,
-  };
+  const filteredIssues = useMemo(() => {
+    return issuesData.filter((issue) => {
+      const issueDate = new Date(issue.createdAt);
+      return (
+        issueDate.getDate() === date.getDate() &&
+        issueDate.getMonth() === date.getMonth() &&
+        issueDate.getFullYear() === date.getFullYear()
+      );
+    });
+  }, [issuesData, date]);
+
+  const latestIssues = useMemo(() => {
+    return [...issuesData]
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, 3);
+  }, [issuesData]);
+
+  const stats = useMemo(() => {
+    if (!userIssues || !userIssues.meta) {
+      return {
+        total: 0,
+        done: 0,
+        inProgress: 0,
+        todo: 0,
+      };
+    }
+
+    return {
+      total: userIssues.meta.all_problems_count,
+      done: userIssues.meta.done_problems_count,
+      inProgress: userIssues.meta.in_progress_problems_count,
+      todo: userIssues.meta.pending_problems_count,
+    };
+  }, [userIssues]);
 
   const hasIssueOnDate = (day: Date) => {
-    return issues.some((issue) => {
+    return issuesData.some((issue) => {
       const issueDate = new Date(issue.createdAt);
       return (
         day.getDate() === issueDate.getDate() &&
@@ -124,6 +140,16 @@ export default function AccountPage() {
 
     return days;
   };
+
+  if (isLoadingIssues) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-center h-32">
+          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -198,9 +224,9 @@ export default function AccountPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="p-0">
-              {issues.length > 0 ? (
+              {latestIssues.length > 0 ? (
                 <div className="divide-y divide-gray-100">
-                  {issues.slice(0, 3).map((issue) => (
+                  {latestIssues.map((issue) => (
                     <div
                       key={issue.id}
                       className="p-4 hover:bg-gray-50 transition-colors"
@@ -218,11 +244,7 @@ export default function AccountPage() {
                               : "bg-gray-100 text-gray-800"
                           }`}
                         >
-                          {issue.status === "done"
-                            ? "Решено"
-                            : issue.status === "progress"
-                            ? "В работе"
-                            : "К выполнению"}
+                          {getStatusName(issue.status)}
                         </span>
                       </div>
                       <p className="text-sm text-gray-500 line-clamp-2 mb-2">
@@ -376,11 +398,7 @@ export default function AccountPage() {
                               : "bg-gray-100 text-gray-800"
                           }`}
                         >
-                          {issue.status === "done"
-                            ? "Решено"
-                            : issue.status === "progress"
-                            ? "В работе"
-                            : "К выполнению"}
+                          {getStatusName(issue.status)}
                         </span>
                       </div>
                     </div>
