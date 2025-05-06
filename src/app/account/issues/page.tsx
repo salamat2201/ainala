@@ -20,6 +20,11 @@ import {
   FaCheck,
   FaComments,
   FaThumbsUp,
+  FaTag,
+  FaBuilding,
+  FaCity,
+  FaInfoCircle,
+  FaFileUpload,
 } from "react-icons/fa";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -202,7 +207,6 @@ export default function IssuesPage() {
   useEffect(() => {
     setCurrentPage(1);
   }, [activeStatus, searchQuery, dateFilter]);
-
 
   const filteredIssues = (status: string) => {
     if (userIssues && userIssues.data && userIssues.data.length > 0) {
@@ -425,6 +429,19 @@ export default function IssuesPage() {
     );
   };
 
+  const getImportanceBadgeClass = (importance: string) => {
+    const importanceColors = {
+      high: "bg-red-100 text-red-800 hover:bg-red-100",
+      medium: "bg-orange-100 text-orange-800 hover:bg-orange-100",
+      low: "bg-blue-100 text-blue-800 hover:bg-blue-100",
+    };
+
+    return (
+      importanceColors[importance as keyof typeof importanceColors] ||
+      importanceColors["medium"]
+    );
+  };
+
   const hasIssueOnDate = (day: Date) => {
     if (!userIssues || !userIssues.data) return false;
 
@@ -637,95 +654,181 @@ export default function IssuesPage() {
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div>
-          <div className="mb-4">
-            <h3 className="text-lg font-semibold mb-2">Описание</h3>
-            <p className="text-gray-700">{problem.description}</p>
+          <div className="mb-6">
+            <div className="flex items-center space-x-3 mb-3">
+              <h3 className="text-xl font-bold text-gray-800">
+                {problem.title}
+              </h3>
+              <Badge
+                className={`${getStatusBadgeClass(
+                  problem.status === "pending"
+                    ? "to do"
+                    : problem.status === "in_progress"
+                    ? "progress"
+                    : problem.status === "in_review"
+                    ? "review"
+                    : problem.status === "done"
+                    ? "done"
+                    : problem.status === "declined"
+                    ? "reject"
+                    : "to do"
+                )}`}
+              >
+                {problem.status === "pending"
+                  ? "К выполнению"
+                  : problem.status === "in_progress"
+                  ? "В работе"
+                  : problem.status === "in_review"
+                  ? "На проверке"
+                  : problem.status === "done"
+                  ? "Выполнено"
+                  : problem.status === "declined"
+                  ? "Отклонено"
+                  : "К выполнению"}
+              </Badge>
+            </div>
+            <p className="text-gray-700 whitespace-pre-line">
+              {problem.description}
+            </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 text-sm mb-4">
-            <div>
-              <p className="text-gray-500">Создано:</p>
-              <p className="font-medium flex items-center">
-                <FaCalendarAlt className="text-blue-500 mr-2" />
-                {formatDate(problem.created_at)}
-              </p>
-            </div>
-            {problem.location?.address && (
+          <div className="bg-gray-50 p-4 rounded-lg mb-6">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
               <div>
-                <p className="text-gray-500">Адрес:</p>
-                <p className="font-medium flex items-center">
-                  <FaMapMarkerAlt className="text-blue-500 mr-2" />
-                  {problem.location.address}
+                <p className="text-gray-500 flex items-center">
+                  <FaCalendarAlt className="text-blue-500 mr-2" size={14} />
+                  Создано:
                 </p>
+                <p className="font-medium">{formatDate(problem.created_at)}</p>
               </div>
-            )}
-            <div>
-              <p className="text-gray-500">Автор:</p>
-              <p className="font-medium flex items-center">
-                <FaUser className="text-blue-500 mr-2" />
-                {problem.user && (
-                  <>
-                    {problem.user.name} {problem.user.surname || ""}
-                  </>
-                )}
-              </p>
-            </div>
-            {problem.status !== "pending" && problem.status !== "declined" && (
+
               <div>
-                <p className="text-gray-500">Статус обработки:</p>
-                <p className="font-medium flex items-center">
-                  {problem.status === "done" ? (
-                    <FaCheck className="text-green-500 mr-2" />
-                  ) : (
-                    <FaClock className="text-yellow-500 mr-2" />
-                  )}
-                  {problem.status === "in_progress"
-                    ? "В работе"
-                    : problem.status === "in_review"
-                    ? "На проверке"
-                    : problem.status === "done"
-                    ? "Выполнено"
-                    : ""}
+                <p className="text-gray-500 flex items-center">
+                  <FaTag className="text-blue-500 mr-2" size={14} />
+                  Категория:
                 </p>
-              </div>
-            )}
-            {problem.category && (
-              <div>
-                <p className="text-gray-500">Категория:</p>
-                <p className="font-medium">{problem.category.name}</p>
-              </div>
-            )}
-            {problem.report?.moderator && (
-              <div>
-                <p className="text-gray-500">Ответственный:</p>
                 <p className="font-medium">
-                  {problem.report.moderator.name}{" "}
-                  {problem.report.moderator.surname || ""}
+                  {problem.category?.name || "Не указано"}
                 </p>
               </div>
-            )}
+
+              <div>
+                <p className="text-gray-500 flex items-center">
+                  <FaUser className="text-blue-500 mr-2" size={14} />
+                  Автор:
+                </p>
+                <p className="font-medium">
+                  {problem.user && (
+                    <>
+                      {problem.user.name} {problem.user.surname || ""}
+                    </>
+                  )}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-gray-500 flex items-center">
+                  <FaCity className="text-blue-500 mr-2" size={14} />
+                  Город:
+                </p>
+                <p className="font-medium">
+                  {problem.location?.city?.name || "Не указано"}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-gray-500 flex items-center">
+                  <FaBuilding className="text-blue-500 mr-2" size={14} />
+                  Район:
+                </p>
+                <p className="font-medium">
+                  {problem.location?.district?.name || "Не указано"}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-gray-500 flex items-center">
+                  <FaMapMarkerAlt className="text-blue-500 mr-2" size={14} />
+                  Адрес:
+                </p>
+                <p className="font-medium">
+                  {problem.location?.address || "Не указано"}
+                </p>
+              </div>
+
+              {problem.status !== "pending" &&
+                problem.status !== "declined" && (
+                  <div className="col-span-2">
+                    <p className="text-gray-500 flex items-center">
+                      {problem.status === "done" ? (
+                        <FaCheck className="text-green-500 mr-2" size={14} />
+                      ) : (
+                        <FaClock className="text-yellow-500 mr-2" size={14} />
+                      )}
+                      Статус обработки:
+                    </p>
+                    <p className="font-medium">
+                      {problem.status === "in_progress"
+                        ? "В работе"
+                        : problem.status === "in_review"
+                        ? "На проверке"
+                        : problem.status === "done"
+                        ? "Выполнено"
+                        : ""}
+                    </p>
+                  </div>
+                )}
+
+              {problem.report?.moderator && (
+                <div className="col-span-2">
+                  <p className="text-gray-500 flex items-center">
+                    <FaUser className="text-blue-500 mr-2" size={14} />
+                    Ответственный:
+                  </p>
+                  <p className="font-medium">
+                    {problem.report.moderator.name}{" "}
+                    {problem.report.moderator.surname || ""}
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
 
           {problem.report?.description && (
             <div className="mb-4">
-              <h3 className="text-lg font-semibold mb-2">
+              <h3 className="text-lg font-semibold mb-2 flex items-center">
+                <FaInfoCircle className="text-blue-500 mr-2" size={16} />
                 Комментарий к решению
               </h3>
-              <div className="p-3 bg-gray-50 rounded-md">
-                <p>{problem.report.description}</p>
+              <div className="p-4 bg-blue-50 rounded-md border border-blue-100">
+                <p className="text-gray-700">{problem.report.description}</p>
               </div>
             </div>
           )}
+
+          <div className="flex items-center space-x-4 mt-4">
+            <div className="flex items-center space-x-1 text-gray-500">
+              <FaThumbsUp size={14} />
+              <span>{problem.likes?.count || 0}</span>
+            </div>
+            <div className="flex items-center space-x-1 text-gray-500">
+              <FaComments size={14} />
+              <span>{problem.comments_count || 0}</span>
+            </div>
+          </div>
         </div>
 
         <div>
-          <h3 className="text-lg font-semibold mb-2">Фотографии</h3>
+          <h3 className="text-lg font-semibold mb-3 flex items-center">
+            <FaFileUpload className="text-blue-500 mr-2" size={16} />
+            Фотографии проблемы
+          </h3>
           {problem.photos && problem.photos.length > 0 ? (
             <div className="grid grid-cols-1 gap-4">
               {problem.photos.map((photo, index) => (
                 <div
                   key={index}
-                  className="relative aspect-video rounded-md overflow-hidden border border-gray-200 shadow-sm"
+                  className="relative aspect-video rounded-lg overflow-hidden border border-gray-200 shadow-sm"
                 >
                   <Image
                     src={photo}
@@ -737,14 +840,16 @@ export default function IssuesPage() {
               ))}
             </div>
           ) : (
-            <div className="text-center py-4 bg-gray-50 rounded-md">
+            <div className="text-center py-10 bg-gray-50 rounded-lg border border-gray-200">
+              <FaFileUpload className="mx-auto text-gray-400 mb-2" size={24} />
               <p className="text-gray-500">Нет фотографий</p>
             </div>
           )}
 
           {problem.status === "done" && problem.report && (
             <>
-              <h3 className="text-lg font-semibold mt-4 mb-2">
+              <h3 className="text-lg font-semibold mt-6 mb-3 flex items-center">
+                <FaCheck className="text-green-500 mr-2" size={16} />
                 Результат решения
               </h3>
               {problem.report.photos && problem.report.photos.length > 0 ? (
@@ -752,7 +857,7 @@ export default function IssuesPage() {
                   {problem.report.photos.map((photo, index) => (
                     <div
                       key={index}
-                      className="relative aspect-video rounded-md overflow-hidden border border-gray-200 shadow-sm"
+                      className="relative aspect-video rounded-lg overflow-hidden border border-gray-200 shadow-sm"
                     >
                       <Image
                         src={photo}
@@ -764,7 +869,11 @@ export default function IssuesPage() {
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-4 bg-gray-50 rounded-md">
+                <div className="text-center py-10 bg-gray-50 rounded-lg border border-gray-200">
+                  <FaFileUpload
+                    className="mx-auto text-gray-400 mb-2"
+                    size={24}
+                  />
                   <p className="text-gray-500">Нет фотографий решения</p>
                 </div>
               )}
@@ -1055,13 +1164,9 @@ export default function IssuesPage() {
                               </Badge>
                               {issue.importance && (
                                 <Badge
-                                  className={
-                                    issue.importance === "high"
-                                      ? "bg-red-100 text-red-800 hover:bg-red-100 rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                                      : issue.importance === "medium"
-                                      ? "bg-orange-100 text-orange-800 hover:bg-orange-100 rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                                      : "bg-blue-100 text-blue-800 hover:bg-blue-100 rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                                  }
+                                  className={getImportanceBadgeClass(
+                                    issue.importance
+                                  )}
                                 >
                                   {issue.importance === "high"
                                     ? "Высокий приоритет"
@@ -1141,9 +1246,7 @@ export default function IssuesPage() {
                           )}
                           {issue.assignedTo && (
                             <div>
-                              <p className="text-gray-500">
-                                Ответственный:
-                              </p>
+                              <p className="text-gray-500">Ответственный:</p>
                               <p className="font-medium">{issue.assignedTo}</p>
                             </div>
                           )}
@@ -1476,7 +1579,7 @@ export default function IssuesPage() {
       <Dialog open={viewModalOpen} onOpenChange={setViewModalOpen}>
         <DialogContent className="sm:max-w-4xl p-0 rounded-lg overflow-hidden shadow-lg">
           <DialogHeader className="p-6 bg-gradient-to-r from-blue-50 to-white">
-            <DialogTitle className="text-xl font-bold text-gray-900">
+            <DialogTitle className="text-xl font-bold text-gray-900 flex items-center">
               {currentIssue
                 ? "problem" in currentIssue
                   ? currentIssue.problem.title
@@ -1484,6 +1587,75 @@ export default function IssuesPage() {
                   ? currentIssue.data.title
                   : currentIssue.title || "Детали проблемы"
                 : "Детали проблемы"}
+              {currentIssue && (
+                <Badge
+                  className={`${getStatusBadgeClass(
+                    currentIssue.problem?.status === "pending"
+                      ? "to do"
+                      : currentIssue.problem?.status === "in_progress"
+                      ? "progress"
+                      : currentIssue.problem?.status === "in_review"
+                      ? "review"
+                      : currentIssue.problem?.status === "done"
+                      ? "done"
+                      : currentIssue.problem?.status === "declined"
+                      ? "reject"
+                      : currentIssue.data?.status === "pending"
+                      ? "to do"
+                      : currentIssue.data?.status === "in_progress"
+                      ? "progress"
+                      : currentIssue.data?.status === "in_review"
+                      ? "review"
+                      : currentIssue.data?.status === "done"
+                      ? "done"
+                      : currentIssue.data?.status === "declined"
+                      ? "reject"
+                      : currentIssue.status === "pending"
+                      ? "to do"
+                      : currentIssue.status === "in_progress"
+                      ? "progress"
+                      : currentIssue.status === "in_review"
+                      ? "review"
+                      : currentIssue.status === "done"
+                      ? "done"
+                      : currentIssue.status === "declined"
+                      ? "reject"
+                      : "to do"
+                  )} ml-3 py-1`}
+                >
+                  {currentIssue.problem?.status === "pending"
+                    ? "К выполнению"
+                    : currentIssue.problem?.status === "in_progress"
+                    ? "В работе"
+                    : currentIssue.problem?.status === "in_review"
+                    ? "На проверке"
+                    : currentIssue.problem?.status === "done"
+                    ? "Выполнено"
+                    : currentIssue.problem?.status === "declined"
+                    ? "Отклонено"
+                    : currentIssue.data?.status === "pending"
+                    ? "К выполнению"
+                    : currentIssue.data?.status === "in_progress"
+                    ? "В работе"
+                    : currentIssue.data?.status === "in_review"
+                    ? "На проверке"
+                    : currentIssue.data?.status === "done"
+                    ? "Выполнено"
+                    : currentIssue.data?.status === "declined"
+                    ? "Отклонено"
+                    : currentIssue.status === "pending"
+                    ? "К выполнению"
+                    : currentIssue.status === "in_progress"
+                    ? "В работе"
+                    : currentIssue.status === "in_review"
+                    ? "На проверке"
+                    : currentIssue.status === "done"
+                    ? "Выполнено"
+                    : currentIssue.status === "declined"
+                    ? "Отклонено"
+                    : "К выполнению"}
+                </Badge>
+              )}
             </DialogTitle>
           </DialogHeader>
 
