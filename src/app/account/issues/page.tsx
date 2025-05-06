@@ -74,6 +74,7 @@ import {
 } from "@/features/issues/issuesSlice";
 import { UserIssue, ProblemResponse } from "@/features/issues/types";
 import { Skeleton } from "@/components/ui/skeleton";
+import api from "@/lib/api";
 
 interface IssueItem {
   id: string;
@@ -96,6 +97,7 @@ interface IssueItem {
 }
 
 interface Moderator {
+  user_id: number;
   name: string;
   surname: string | null;
   email: string;
@@ -147,6 +149,7 @@ export default function IssuesPage() {
   const [resultPreviewUrls, setResultPreviewUrls] = useState<string[]>([]);
 
   const [adminComment, setAdminComment] = useState("");
+  const [rejectReason, setRejectReason] = useState("");
 
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
   const [dateFilter, setDateFilter] = useState<Date | undefined>(undefined);
@@ -324,16 +327,37 @@ export default function IssuesPage() {
     setAdminComment("");
   };
 
-  const handleAcceptSubmit = () => {
-    console.log("Accepting issue:", {
-      issueId: selectedIssue?.id,
-      responsiblePerson,
-      dueDate,
-      status,
-      importance,
-      attachments,
-    });
-    setIsAcceptModalOpen(false);
+  const handleRejectIssue = (issue: IssueItem) => {
+    setIssueToReject(issue);
+    setRejectReason("");
+    setRejectModalOpen(true);
+  };
+
+  const handleAcceptSubmit = async () => {
+    if (!selectedIssue || !responsiblePerson) return;
+
+    try {
+      // Get moderator ID from selected email
+      const moderator = resources?.moderators?.find(
+        (mod: Moderator) => mod.email === responsiblePerson
+      );
+
+      if (!moderator) {
+        console.error("Moderator not found");
+        return;
+      }
+
+      // Call API to assign moderator
+      await api.post(
+        `/problems/${selectedIssue.id}/assign-moderator/${moderator.user_id}`
+      );
+
+      // Refresh the issues list
+      dispatch(fetchUserIssues());
+      setIsAcceptModalOpen(false);
+    } catch (error) {
+      console.error("Error assigning moderator:", error);
+    }
   };
 
   const handleCompleteSubmit = () => {
@@ -345,12 +369,36 @@ export default function IssuesPage() {
     setIsCompleteModalOpen(false);
   };
 
-  const handleAdminCompleteSubmit = () => {
-    console.log("Admin completing issue:", {
-      issueId: issueToComplete?.id,
-      comment: adminComment,
-    });
-    setCompleteAdminModalOpen(false);
+  const handleAdminCompleteSubmit = async () => {
+    if (!issueToComplete) return;
+
+    try {
+      await api.post(`/problems/${issueToComplete.id}/admin-review`, {
+        status: "done",
+        comment: adminComment,
+      });
+
+      dispatch(fetchUserIssues());
+      setCompleteAdminModalOpen(false);
+    } catch (error) {
+      console.error("Error completing issue:", error);
+    }
+  };
+
+  const handleRejectSubmit = async () => {
+    if (!issueToReject) return;
+
+    try {
+      await api.post(`/problems/${issueToReject.id}/admin-review`, {
+        status: "declined",
+        comment: rejectReason,
+      });
+
+      dispatch(fetchUserIssues());
+      setRejectModalOpen(false);
+    } catch (error) {
+      console.error("Error rejecting issue:", error);
+    }
   };
 
   const handleDeleteIssue = () => {
@@ -1139,10 +1187,7 @@ export default function IssuesPage() {
                                 <Button
                                   size="sm"
                                   className="bg-red-500 text-white hover:bg-red-600 h-9 rounded-md px-3"
-                                  onClick={() => {
-                                    setIssueToReject(issue);
-                                    setRejectModalOpen(true);
-                                  }}
+                                  onClick={() => handleRejectIssue(issue)}
                                 >
                                   Отклонить
                                 </Button>
@@ -1163,10 +1208,7 @@ export default function IssuesPage() {
                                 <Button
                                   size="sm"
                                   className="bg-red-500 text-white hover:bg-red-600 h-9 rounded-md px-3"
-                                  onClick={() => {
-                                    setIssueToReject(issue);
-                                    setRejectModalOpen(true);
-                                  }}
+                                  onClick={() => handleRejectIssue(issue)}
                                 >
                                   Вернуть на доработку
                                 </Button>
@@ -1256,78 +1298,6 @@ export default function IssuesPage() {
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-4">
-              <div className="w-8 h-8 flex-shrink-0 flex items-center justify-center text-blue-500">
-                <FaClock className="h-5 w-5" />
-              </div>
-              <div className="flex-1">
-                <p className="font-medium mb-2 text-gray-700">
-                  Срок выполнения
-                </p>
-                <Select value={dueDate} onValueChange={setDueDate}>
-                  <SelectTrigger className="w-full bg-white border border-gray-200 h-10">
-                    <SelectValue placeholder="Выберите срок" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Today">Сегодня</SelectItem>
-                    <SelectItem value="Tomorrow">Завтра</SelectItem>
-                    <SelectItem value="Next week">Следующая неделя</SelectItem>
-                    <SelectItem value="Custom">Выбрать дату</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-4">
-              <div className="w-8 h-8 flex-shrink-0 flex items-center justify-center text-blue-500">
-                <FaExclamationTriangle className="h-5 w-5" />
-              </div>
-              <div className="flex-1">
-                <p className="font-medium mb-2 text-gray-700">
-                  Уровень важности
-                </p>
-                <Select value={importance} onValueChange={setImportance}>
-                  <SelectTrigger className="w-full bg-white border border-gray-200 h-10">
-                    <SelectValue placeholder="Выберите важность" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Low">Низкий</SelectItem>
-                    <SelectItem value="Medium">Средний</SelectItem>
-                    <SelectItem value="High">Высокий</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="mt-6">
-              <p className="font-medium mb-4 text-lg text-gray-900">
-                Прикрепленные файлы
-              </p>
-              <div className="bg-white border border-gray-200 rounded-lg p-4 flex items-center justify-between">
-                <div className="flex items-center text-gray-500">
-                  <FaPaperclip className="h-5 w-5 mr-2" />
-                  <span>Нет прикрепленных файлов</span>
-                </div>
-                <div>
-                  <label htmlFor="file-upload" className="cursor-pointer">
-                    <Button
-                      variant="secondary"
-                      className="bg-blue-500 text-white hover:bg-blue-600"
-                    >
-                      Прикрепить файл
-                    </Button>
-                    <input
-                      id="file-upload"
-                      type="file"
-                      className="hidden"
-                      multiple
-                      onChange={(e) => handleAttachmentChange(e.target.files)}
-                    />
-                  </label>
-                </div>
               </div>
             </div>
           </div>
@@ -1551,14 +1521,14 @@ export default function IssuesPage() {
         <DialogContent className="sm:max-w-4xl p-0 rounded-lg overflow-hidden shadow-lg">
           <DialogHeader className="p-6 bg-gradient-to-r from-blue-50 to-white">
             <DialogTitle className="text-xl font-bold text-gray-900">
-              {issueToView?.title || 
-                (currentIssue ? (
-                  currentIssue.problem ? 
-                    currentIssue.problem.title : 
-                    currentIssue.data ? 
-                      currentIssue.data.title : 
-                      currentIssue.title || "Детали проблемы"
-                ) : "Детали проблемы")}
+              {issueToView?.title ||
+                (currentIssue
+                  ? currentIssue.problem
+                    ? currentIssue.problem.title
+                    : currentIssue.data
+                    ? currentIssue.data.title
+                    : currentIssue.title || "Детали проблемы"
+                  : "Детали проблемы")}
             </DialogTitle>
           </DialogHeader>
 
@@ -1616,16 +1586,15 @@ export default function IssuesPage() {
               id="reject-reason"
               placeholder="Укажите причину отклонения проблемы"
               className="mt-2"
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
             />
           </div>
           <AlertDialogFooter>
             <AlertDialogCancel>Отмена</AlertDialogCancel>
             <AlertDialogAction
               className="bg-red-500 text-white hover:bg-red-600"
-              onClick={() => {
-                console.log("Отклонение проблемы:", issueToReject?.id);
-                setRejectModalOpen(false);
-              }}
+              onClick={handleRejectSubmit}
             >
               Отклонить
             </AlertDialogAction>

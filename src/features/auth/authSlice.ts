@@ -249,7 +249,7 @@ const authSlice = createSlice({
       // If the response contains user data, update it immediately
       if (action.payload.user) {
         state.user = {
-          id: action.payload.user.id || "",
+          user_id: action.payload.user.user_id || "",
           name: action.payload.user.name,
           surname: action.payload.user.surname,
           email: action.payload.user.email,
@@ -286,7 +286,7 @@ const authSlice = createSlice({
       state.isLoading = false;
       state.isAuthenticated = true;
       state.user = {
-        id: action.payload.id || "",
+        user_id: action.payload.user_id || "",
         name: action.payload.name,
         surname: action.payload.surname,
         email: action.payload.email,

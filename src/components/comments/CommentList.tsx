@@ -116,7 +116,8 @@ export default function CommentList({ problemId }: CommentListProps) {
   const isOwnerOf = (comment: Comment) => {
     if (!user) return false;
     const commentUserId = String(comment.user_id);
-    const currentUserId = user.id;
+    const currentUserId = String(user.user_id);
+    console.log(currentUserId)
     return commentUserId === currentUserId;
   };
 

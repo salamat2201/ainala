@@ -47,7 +47,7 @@ export interface LogoutResponse {
 }
 
 export interface UserResponse {
-  id?: string;
+  user_id?: string;
   name: string;
   surname: string | null;
   email: string;
