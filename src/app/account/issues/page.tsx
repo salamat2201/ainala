@@ -1,7 +1,6 @@
-// src/app/account/issues/page.tsx
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -84,6 +83,12 @@ import {
 } from "@/features/issues/issuesSlice";
 import { UserIssue, ProblemResponse } from "@/features/issues/types";
 import { Skeleton } from "@/components/ui/skeleton";
+import mapboxgl from "mapbox-gl";
+import "mapbox-gl/dist/mapbox-gl.css";
+
+mapboxgl.accessToken =
+  process.env.NEXT_PUBLIC_MAPBOX_API_KEY ||
+  "pk.eyJ1IjoibWVpcm1hbi1pcy1yZWF0b3IiLCJhIjoiY2x5NjVnajRtMDc0ZjJsc2F3N2Q0NDRzbSJ9.13Tc_KoZqw1j0Fo79Eo1iw";
 
 interface IssueItem {
   id: string;
@@ -160,6 +165,10 @@ export default function IssuesPage() {
   const [calendarDate, setCalendarDate] = useState<Date>(new Date());
   const [calendarOpen, setCalendarOpen] = useState(false);
 
+  const mapContainer = useRef<HTMLDivElement>(null);
+  const map = useRef<mapboxgl.Map | null>(null);
+  const marker = useRef<mapboxgl.Marker | null>(null);
+
   useEffect(() => {
     dispatch(fetchUserIssues());
     if (!resources && !isLoadingResources) {
@@ -172,6 +181,66 @@ export default function IssuesPage() {
       dispatch(fetchUserIssues());
     }
   }, [successMessage, isSubmitting, dispatch]);
+
+  useEffect(() => {
+    if (viewModalOpen && currentIssue && mapContainer.current) {
+      let coordinates;
+
+      if ("problem" in currentIssue && currentIssue.problem) {
+        coordinates = currentIssue.problem.location?.coordinates;
+      } else if ("data" in currentIssue && currentIssue.data) {
+        coordinates = currentIssue.data.location?.coordinates;
+      } else if (currentIssue.location?.coordinates) {
+        coordinates = currentIssue.location.coordinates;
+      }
+
+      if (coordinates && coordinates.lat && coordinates.lng) {
+        const lat = parseFloat(coordinates.lat);
+        const lng = parseFloat(coordinates.lng);
+
+        if (!map.current) {
+          map.current = new mapboxgl.Map({
+            container: mapContainer.current,
+            style: "mapbox://styles/mapbox/streets-v11",
+            center: [lng, lat],
+            zoom: 14,
+          });
+
+          map.current.addControl(new mapboxgl.NavigationControl(), "top-right");
+
+          marker.current = new mapboxgl.Marker({ color: "#3b82f6" })
+            .setLngLat([lng, lat])
+            .addTo(map.current);
+
+          const address =
+            "problem" in currentIssue && currentIssue.problem
+              ? currentIssue.problem.location?.address
+              : "data" in currentIssue && currentIssue.data
+              ? currentIssue.data.location?.address
+              : currentIssue.location?.address;
+
+          const popup = new mapboxgl.Popup({ offset: 25 })
+            .setLngLat([lng, lat])
+            .setHTML(`<p>${address || "Местоположение проблемы"}</p>`)
+            .addTo(map.current);
+
+          marker.current.setPopup(popup);
+        } else {
+          map.current.setCenter([lng, lat]);
+          if (marker.current) {
+            marker.current.setLngLat([lng, lat]);
+          }
+        }
+      }
+    }
+
+    return () => {
+      if (map.current) {
+        map.current.remove();
+        map.current = null;
+      }
+    };
+  }, [currentIssue, viewModalOpen]);
 
   const getStatusesForRole = () => {
     if (isAdmin) {
@@ -651,6 +720,9 @@ export default function IssuesPage() {
       problem = currentIssue as ProblemResponse;
     }
 
+    const hasLocationData =
+      problem.location?.coordinates?.lat && problem.location?.coordinates?.lng;
+
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div>
@@ -819,6 +891,25 @@ export default function IssuesPage() {
         </div>
 
         <div>
+          {hasLocationData && (
+            <div className="mb-6">
+              <h3 className="text-lg font-semibold mb-3 flex items-center">
+                <FaMapMarkerAlt className="text-blue-500 mr-2" size={16} />
+                Расположение на карте
+              </h3>
+              <div
+                ref={mapContainer}
+                className="h-[300px] w-full rounded-lg border border-gray-200 shadow-sm"
+              ></div>
+              {problem.location?.address && (
+                <p className="mt-2 text-sm text-gray-600">
+                  <FaMapMarkerAlt className="inline mr-2 text-blue-500" />
+                  {problem.location.address}
+                </p>
+              )}
+            </div>
+          )}
+
           <h3 className="text-lg font-semibold mb-3 flex items-center">
             <FaFileUpload className="text-blue-500 mr-2" size={16} />
             Фотографии проблемы

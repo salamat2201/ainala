@@ -17,8 +17,12 @@ export const getProblemResources = async (): Promise<ProblemResources> => {
   return response.data;
 };
 
-export const getUserIssues = async (): Promise<UserIssuesResponse> => {
-  const response = await api.get("/user/problems");
+export const getUserIssues = async (
+  isAdmin: boolean
+): Promise<UserIssuesResponse> => {
+  // If user is admin, call /problems, otherwise call /user/problems
+  const endpoint = isAdmin ? "/problems" : "/user/problems";
+  const response = await api.get(endpoint);
   return response.data;
 };
 
