@@ -142,23 +142,7 @@ export const deleteIssue = createAsyncThunk(
 
 export const getIssueById = createAsyncThunk(
   "issues/getIssueById",
-  async (issueId: string, { rejectWithValue, getState }) => {
-    const state = getState() as RootState;
-
-    if (state.issues.issuesById && state.issues.issuesById[issueId]) {
-      return { fromCache: true, data: state.issues.issuesById[issueId] };
-    }
-
-    if (state.issues.userIssues && state.issues.userIssues.data) {
-      const issueFromList = state.issues.userIssues.data.find(
-        (issue: UserIssue) => issue.problem_id.toString() === issueId
-      );
-
-      if (issueFromList) {
-        return { fromCache: true, data: { problem: issueFromList } };
-      }
-    }
-
+  async (issueId: string, { rejectWithValue }) => {
     try {
       const data = await issuesService.getIssueById(issueId);
       return { fromCache: false, data };
@@ -180,12 +164,7 @@ export const getIssueById = createAsyncThunk(
 
 export const fetchPublicIssueById = createAsyncThunk(
   "issues/fetchPublicIssueById",
-  async (issueId: string, { rejectWithValue, getState }) => {
-    const state = getState() as RootState;
-
-    if (state.issues.issuesById && state.issues.issuesById[issueId]) {
-      return { fromCache: true, data: state.issues.issuesById[issueId] };
-    }
+  async (issueId: string, { rejectWithValue }) => {
 
     try {
       const response = await issuesService.getPublicIssueById(issueId);
@@ -365,7 +344,6 @@ export const rejectIssue = createAsyncThunk(
   }
 );
 
-// New thunk for completing an issue by a moderator
 export const completeIssue = createAsyncThunk(
   "issues/completeIssue",
   async (
@@ -390,7 +368,6 @@ export const completeIssue = createAsyncThunk(
   }
 );
 
-// New thunk for admin completing an issue
 export const adminCompleteIssue = createAsyncThunk(
   "issues/adminCompleteIssue",
   async (
@@ -834,7 +811,6 @@ const issuesSlice = createSlice({
         state.isSubmitting = false;
         state.error = action.payload as string;
       })
-      // Complete issue (moderator)
       .addCase(completeIssue.pending, (state) => {
         state.isSubmitting = true;
         state.error = null;
@@ -886,7 +862,6 @@ const issuesSlice = createSlice({
         state.isSubmitting = false;
         state.error = action.payload as string;
       })
-      // Admin complete issue
       .addCase(adminCompleteIssue.pending, (state) => {
         state.isSubmitting = true;
         state.error = null;

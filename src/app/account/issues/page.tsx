@@ -1,3 +1,4 @@
+// src/app/account/issues/page.tsx
 "use client";
 
 import { useState, useEffect } from "react";
@@ -136,7 +137,6 @@ export default function IssuesPage() {
   const [completeAdminModalOpen, setCompleteAdminModalOpen] = useState(false);
   const [issueToDelete, setIssueToDelete] = useState<IssueItem | null>(null);
   const [issueToReject, setIssueToReject] = useState<IssueItem | null>(null);
-  const [issueToView, setIssueToView] = useState<IssueItem | null>(null);
   const [issueToComplete, setIssueToComplete] = useState<IssueItem | null>(
     null
   );
@@ -610,7 +610,7 @@ export default function IssuesPage() {
           <Skeleton className="h-7 w-32 mb-2" />
           <Skeleton className="aspect-video w-full rounded-md mb-4" />
 
-          {issueToView?.status === "done" && (
+          {selectedIssue?.status === "done" && (
             <>
               <Skeleton className="h-7 w-40 mb-2" />
               <Skeleton className="aspect-video w-full rounded-md" />
@@ -1141,7 +1141,9 @@ export default function IssuesPage() {
                           )}
                           {issue.assignedTo && (
                             <div>
-                              <p className="text-gray-500">Ответственный:</p>
+                              <p className="text-gray-500">
+                                Ответственный:
+                              </p>
                               <p className="font-medium">{issue.assignedTo}</p>
                             </div>
                           )}
@@ -1475,14 +1477,13 @@ export default function IssuesPage() {
         <DialogContent className="sm:max-w-4xl p-0 rounded-lg overflow-hidden shadow-lg">
           <DialogHeader className="p-6 bg-gradient-to-r from-blue-50 to-white">
             <DialogTitle className="text-xl font-bold text-gray-900">
-              {issueToView?.title ||
-                (currentIssue
-                  ? currentIssue.problem
-                    ? currentIssue.problem.title
-                    : currentIssue.data
-                    ? currentIssue.data.title
-                    : currentIssue.title || "Детали проблемы"
-                  : "Детали проблемы")}
+              {currentIssue
+                ? "problem" in currentIssue
+                  ? currentIssue.problem.title
+                  : "data" in currentIssue
+                  ? currentIssue.data.title
+                  : currentIssue.title || "Детали проблемы"
+                : "Детали проблемы"}
             </DialogTitle>
           </DialogHeader>
 
