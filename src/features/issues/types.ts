@@ -113,6 +113,9 @@ export interface UserIssue {
       lng: string;
     };
   };
+  importance:string;
+  deadline: string;
+  admin_comment:string;
   status: IssueStatus;
   created_at: string;
   updated_at: string | null;

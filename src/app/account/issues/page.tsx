@@ -1,4 +1,3 @@
-// src/app/account/issues/page.tsx
 "use client";
 
 import { useState, useEffect } from "react";
@@ -11,7 +10,6 @@ import {
   FaSearch,
   FaUser,
   FaClock,
-  FaExclamationTriangle,
   FaPlusCircle,
   FaPaperclip,
   FaCalendarAlt,
@@ -19,6 +17,8 @@ import {
   FaChevronLeft,
   FaChevronRight,
   FaCheck,
+  FaComments,
+  FaThumbsUp,
 } from "react-icons/fa";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -71,10 +71,13 @@ import {
   deleteIssue,
   fetchProblemResources,
   getIssueById,
+  assignModerator,
+  rejectIssue,
+  completeIssue,
+  adminCompleteIssue,
 } from "@/features/issues/issuesSlice";
 import { UserIssue, ProblemResponse } from "@/features/issues/types";
 import { Skeleton } from "@/components/ui/skeleton";
-import api from "@/lib/api";
 
 interface IssueItem {
   id: string;
@@ -139,10 +142,6 @@ export default function IssuesPage() {
   );
 
   const [responsiblePerson, setResponsiblePerson] = useState("");
-  const [dueDate, setDueDate] = useState("Today");
-  const [status, setStatus] = useState("In Progress");
-  const [importance, setImportance] = useState("Medium");
-  const [attachments, setAttachments] = useState<File[]>([]);
 
   const [completeComment, setCompleteComment] = useState("");
   const [resultPhotos, setResultPhotos] = useState<File[]>([]);
@@ -199,30 +198,11 @@ export default function IssuesPage() {
   const statuses = getStatusesForRole();
   const defaultStatus = statuses[0].value;
   const [activeStatus, setActiveStatus] = useState(defaultStatus);
+
   useEffect(() => {
     setCurrentPage(1);
   }, [activeStatus, searchQuery, dateFilter]);
 
-  const [issues] = useState([
-    {
-      id: "1",
-      title: "Яма на дороге",
-      description: "Большая яма на пересечении улиц Ленина и Пушкина",
-      status: "done",
-      category: "roads",
-      createdAt: new Date(2023, 3, 15).toISOString(),
-      userName: "Иван Иванов",
-      userId: "123",
-      deadline: new Date(2023, 4, 1).toISOString(),
-      assignedTo: "Дорожная служба",
-      importance: "high",
-      adminComment: "Проблема решена, яма заделана",
-      city: "almaty",
-      district: "almaly",
-      photo:
-        "https://sun9-65.userapi.com/s/v1/if2/nttySWpyrJxho8BV4vOBi4Se_XTHEZJt2QTcTRXHiQH04jdoZBoopRNwDgKdgJ00SIpvAi93APbZZpIMZT8CKTI1.jpg?quality=96&as=32x32,48x48,72x72,108x108,160x160,240x240,360x360,442x442&from=bu&u=orFgsJiOsLFnnncES6c-NzoYx7DkF56--_Rg871rF3k&cs=442x442",
-    },
-  ]);
 
   const filteredIssues = (status: string) => {
     if (userIssues && userIssues.data && userIssues.data.length > 0) {
@@ -248,10 +228,10 @@ export default function IssuesPage() {
         district: issue.location?.district?.name || "",
         likes: issue.likes?.count || 0,
         comments: issue.comments_count || 0,
-        importance: "medium",
+        importance: issue.importance || "medium",
         assignedTo: issue.responsible,
-        deadline: undefined,
-        adminComment: undefined,
+        deadline: issue.deadline,
+        adminComment: issue.admin_comment,
       }));
 
       result = result.filter((issue: IssueItem) => issue.status === status);
@@ -302,10 +282,6 @@ export default function IssuesPage() {
     setSelectedIssue(issue);
     setIsAcceptModalOpen(true);
     setResponsiblePerson("");
-    setDueDate("Today");
-    setStatus("In Progress");
-    setImportance("Medium");
-    setAttachments([]);
   };
 
   const handleViewIssueDetails = (issueId: string) => {
@@ -337,7 +313,6 @@ export default function IssuesPage() {
     if (!selectedIssue || !responsiblePerson) return;
 
     try {
-      // Get moderator ID from selected email
       const moderator = resources?.moderators?.find(
         (mod: Moderator) => mod.email === responsiblePerson
       );
@@ -347,38 +322,54 @@ export default function IssuesPage() {
         return;
       }
 
-      // Call API to assign moderator
-      await api.post(
-        `/problems/${selectedIssue.id}/assign-moderator/${moderator.user_id}`
-      );
+      await dispatch(
+        assignModerator({
+          issueId: selectedIssue.id,
+          moderatorId: moderator.user_id.toString(),
+        })
+      ).unwrap();
 
-      // Refresh the issues list
-      dispatch(fetchUserIssues());
       setIsAcceptModalOpen(false);
     } catch (error) {
       console.error("Error assigning moderator:", error);
     }
   };
 
-  const handleCompleteSubmit = () => {
-    console.log("Completing issue:", {
-      issueId: selectedIssue?.id,
-      comment: completeComment,
-      photos: resultPhotos,
-    });
-    setIsCompleteModalOpen(false);
+  const handleCompleteSubmit = async () => {
+    if (!selectedIssue) return;
+
+    try {
+      const formData = new FormData();
+      formData.append("description", completeComment);
+
+      resultPhotos.forEach((photo) => {
+        formData.append("photos", photo);
+      });
+
+      await dispatch(
+        completeIssue({
+          issueId: selectedIssue.id,
+          formData,
+        })
+      ).unwrap();
+
+      setIsCompleteModalOpen(false);
+    } catch (error) {
+      console.error("Error completing issue:", error);
+    }
   };
 
   const handleAdminCompleteSubmit = async () => {
     if (!issueToComplete) return;
 
     try {
-      await api.post(`/problems/${issueToComplete.id}/admin-review`, {
-        status: "done",
-        comment: adminComment,
-      });
+      await dispatch(
+        adminCompleteIssue({
+          issueId: issueToComplete.id,
+          comment: adminComment,
+        })
+      ).unwrap();
 
-      dispatch(fetchUserIssues());
       setCompleteAdminModalOpen(false);
     } catch (error) {
       console.error("Error completing issue:", error);
@@ -389,12 +380,13 @@ export default function IssuesPage() {
     if (!issueToReject) return;
 
     try {
-      await api.post(`/problems/${issueToReject.id}/admin-review`, {
-        status: "declined",
-        comment: rejectReason,
-      });
+      await dispatch(
+        rejectIssue({
+          issueId: issueToReject.id,
+          comment: rejectReason,
+        })
+      ).unwrap();
 
-      dispatch(fetchUserIssues());
       setRejectModalOpen(false);
     } catch (error) {
       console.error("Error rejecting issue:", error);
@@ -408,20 +400,14 @@ export default function IssuesPage() {
     }
   };
 
-  const handleResultPhotoChange = (files: FileList | null) => {
+  const handleResultPhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
     if (files) {
       const fileArray = Array.from(files);
       setResultPhotos(fileArray);
 
       const newPreviewUrls = fileArray.map((file) => URL.createObjectURL(file));
       setResultPreviewUrls(newPreviewUrls);
-    }
-  };
-
-  const handleAttachmentChange = (files: FileList | null) => {
-    if (files) {
-      const fileArray = Array.from(files);
-      setAttachments(fileArray);
     }
   };
 
@@ -440,8 +426,10 @@ export default function IssuesPage() {
   };
 
   const hasIssueOnDate = (day: Date) => {
-    return issues.some((issue) => {
-      const issueDate = new Date(issue.createdAt);
+    if (!userIssues || !userIssues.data) return false;
+
+    return userIssues.data.some((issue: UserIssue) => {
+      const issueDate = new Date(issue.created_at);
       return (
         day.getDate() === issueDate.getDate() &&
         day.getMonth() === issueDate.getMonth() &&
@@ -1173,63 +1161,76 @@ export default function IssuesPage() {
                           )}
                         </div>
 
-                        {isAdmin && (
-                          <div className="flex gap-2 mt-4">
-                            {issue.status === "to do" && (
-                              <>
-                                <Button
-                                  size="sm"
-                                  className="bg-green-600 hover:bg-green-700 text-white h-9 rounded-md px-3"
-                                  onClick={() => handleAcceptIssue(issue)}
-                                >
-                                  Назначить исполнителя
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  className="bg-red-500 text-white hover:bg-red-600 h-9 rounded-md px-3"
-                                  onClick={() => handleRejectIssue(issue)}
-                                >
-                                  Отклонить
-                                </Button>
-                              </>
-                            )}
-
-                            {issue.status === "review" && (
-                              <>
-                                <Button
-                                  size="sm"
-                                  className="bg-green-600 hover:bg-green-700 text-white h-9 rounded-md px-3"
-                                  onClick={() =>
-                                    handleAdminCompleteIssue(issue)
-                                  }
-                                >
-                                  Подтвердить выполнение
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  className="bg-red-500 text-white hover:bg-red-600 h-9 rounded-md px-3"
-                                  onClick={() => handleRejectIssue(issue)}
-                                >
-                                  Вернуть на доработку
-                                </Button>
-                              </>
-                            )}
+                        <div className="flex justify-between mt-4">
+                          <div className="flex items-center gap-4">
+                            <div className="flex items-center gap-1 text-gray-500">
+                              <FaThumbsUp className="h-4 w-4" />
+                              <span>{issue.likes || 0}</span>
+                            </div>
+                            <div className="flex items-center gap-1 text-gray-500">
+                              <FaComments className="h-4 w-4" />
+                              <span>{issue.comments || 0}</span>
+                            </div>
                           </div>
-                        )}
 
-                        {isModerator && (
-                          <div className="flex gap-2 mt-4">
-                            {issue.status === "progress" && (
-                              <Button
-                                size="sm"
-                                className="bg-blue-600 hover:bg-blue-700 text-white h-9 rounded-md px-3"
-                                onClick={() => handleCompleteIssue(issue)}
-                              >
-                                Отметить как выполненное
-                              </Button>
-                            )}
-                          </div>
-                        )}
+                          {isAdmin && (
+                            <div className="flex gap-2">
+                              {issue.status === "to do" && (
+                                <>
+                                  <Button
+                                    size="sm"
+                                    className="bg-green-600 hover:bg-green-700 text-white h-9 rounded-md px-3"
+                                    onClick={() => handleAcceptIssue(issue)}
+                                  >
+                                    Назначить исполнителя
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    className="bg-red-500 text-white hover:bg-red-600 h-9 rounded-md px-3"
+                                    onClick={() => handleRejectIssue(issue)}
+                                  >
+                                    Отклонить
+                                  </Button>
+                                </>
+                              )}
+
+                              {issue.status === "review" && (
+                                <>
+                                  <Button
+                                    size="sm"
+                                    className="bg-green-600 hover:bg-green-700 text-white h-9 rounded-md px-3"
+                                    onClick={() =>
+                                      handleAdminCompleteIssue(issue)
+                                    }
+                                  >
+                                    Подтвердить выполнение
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    className="bg-red-500 text-white hover:bg-red-600 h-9 rounded-md px-3"
+                                    onClick={() => handleRejectIssue(issue)}
+                                  >
+                                    Вернуть на доработку
+                                  </Button>
+                                </>
+                              )}
+                            </div>
+                          )}
+
+                          {isModerator && (
+                            <div className="flex gap-2">
+                              {issue.status === "progress" && (
+                                <Button
+                                  size="sm"
+                                  className="bg-blue-600 hover:bg-blue-700 text-white h-9 rounded-md px-3"
+                                  onClick={() => handleCompleteIssue(issue)}
+                                >
+                                  Отметить как выполненное
+                                </Button>
+                              )}
+                            </div>
+                          )}
+                        </div>
                       </CardContent>
                     </Card>
                   ))}
@@ -1268,6 +1269,7 @@ export default function IssuesPage() {
         </Tabs>
       </div>
 
+      {/* Accept Issue Modal */}
       <Dialog open={isAcceptModalOpen} onOpenChange={setIsAcceptModalOpen}>
         <DialogContent className="sm:max-w-md md:max-w-lg p-0 rounded-lg overflow-hidden shadow-lg">
           <DialogHeader className="p-6 bg-gradient-to-r from-blue-50 to-white">
@@ -1314,6 +1316,7 @@ export default function IssuesPage() {
         </DialogContent>
       </Dialog>
 
+      {/* Complete Issue Modal (for moderator) */}
       <Dialog open={isCompleteModalOpen} onOpenChange={setIsCompleteModalOpen}>
         <DialogContent className="sm:max-w-md lg:max-w-lg p-0 rounded-lg overflow-hidden shadow-lg">
           <DialogHeader className="p-6 bg-gradient-to-r from-blue-50 to-white">
@@ -1337,109 +1340,58 @@ export default function IssuesPage() {
                 <Label className="block text-sm font-medium mb-2 text-gray-700">
                   Добавьте фото результата решения
                 </Label>
-                <div
-                  className="border border-dashed border-gray-300 bg-gray-50 rounded-md p-6 flex flex-col items-center justify-center cursor-pointer hover:bg-gray-100 transition-colors"
-                  onClick={() =>
-                    document.getElementById("result-photos")?.click()
-                  }
-                >
-                  <svg
-                    className="h-10 w-10 text-blue-500 mb-2"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
-                    />
-                  </svg>
-                  <div className="text-sm text-center space-y-2">
-                    <p className="font-medium text-gray-700">
-                      Перетащите файлы сюда или нажмите для выбора
-                    </p>
-                    <p className="text-xs text-gray-500">
-                      JPG, PNG или GIF. Максимум 5 файлов.
-                    </p>
-                  </div>
-                  <Input
+                <div className="border border-dashed border-gray-300 bg-gray-50 rounded-md p-6 text-center">
+                  <input
                     type="file"
-                    accept="image/*"
+                    id="result-photos"
                     className="hidden"
                     multiple
-                    onChange={(e) => handleResultPhotoChange(e.target.files)}
-                    id="result-photos"
+                    accept="image/*"
+                    onChange={handleResultPhotoChange}
                   />
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="mt-4 border border-gray-200 bg-white hover:bg-gray-100"
-                    type="button"
+                  <label
+                    htmlFor="result-photos"
+                    className="cursor-pointer flex flex-col items-center"
                   >
-                    Выбрать файлы
-                  </Button>
+                    <FaPaperclip className="h-8 w-8 text-gray-400 mb-2" />
+                    <span className="text-sm text-gray-500">
+                      Нажмите для загрузки фото
+                    </span>
+                    <span className="text-xs text-gray-400 mt-1">
+                      JPG, PNG или GIF
+                    </span>
+                  </label>
                 </div>
 
                 {resultPreviewUrls.length > 0 && (
-                  <div className="mt-4">
-                    <p className="text-sm font-medium mb-2 text-gray-700">
-                      Выбрано файлов: {resultPreviewUrls.length}
-                    </p>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                      {resultPreviewUrls.map((url) => (
-                        <div
-                          key={url}
-                          className="relative aspect-square rounded-md overflow-hidden border border-gray-200 shadow-sm"
-                        >
-                          <Image
-                            src={url}
-                            alt="Превью"
-                            width={200}
-                            height={200}
-                            className="w-full h-full object-cover"
-                            unoptimized
-                          />
-                          <Button
-                            variant="destructive"
-                            size="icon"
-                            className="absolute top-1 right-1 h-6 w-6 rounded-full bg-red-500 text-white hover:bg-red-600"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setResultPreviewUrls((prev) =>
-                                prev.filter((item) => item !== url)
-                              );
-                              setResultPhotos((prev) =>
-                                prev.filter(
-                                  (_, i) =>
-                                    prev.findIndex(
-                                      (_, idx) =>
-                                        URL.createObjectURL(prev[idx]) === url
-                                    ) !== i
-                                )
-                              );
-                            }}
-                          >
-                            ×
-                          </Button>
-                        </div>
-                      ))}
-                    </div>
+                  <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {resultPreviewUrls.map((url, index) => (
+                      <div
+                        key={index}
+                        className="relative aspect-square rounded-md overflow-hidden"
+                      >
+                        <Image
+                          src={url}
+                          alt={`Предпросмотр ${index + 1}`}
+                          fill
+                          className="object-cover"
+                        />
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
 
               <div>
                 <Label className="block text-sm font-medium mb-2 text-gray-700">
-                  Комментарий о решении
+                  Описание выполненной работы
                 </Label>
                 <Textarea
-                  placeholder="Опишите, как была решена проблема"
+                  placeholder="Опишите, что было сделано для решения проблемы..."
                   value={completeComment}
                   onChange={(e) => setCompleteComment(e.target.value)}
-                  rows={4}
                   className="w-full rounded-md border border-gray-200"
+                  rows={4}
                 />
               </div>
             </div>
@@ -1455,8 +1407,8 @@ export default function IssuesPage() {
             </Button>
             <Button
               onClick={handleCompleteSubmit}
-              className="bg-green-600 hover:bg-green-700 text-white"
-              disabled={resultPreviewUrls.length === 0}
+              className="bg-blue-500 text-white hover:bg-blue-600"
+              disabled={resultPhotos.length === 0 || completeComment === ""}
             >
               Отправить на проверку
             </Button>
@@ -1464,6 +1416,7 @@ export default function IssuesPage() {
         </DialogContent>
       </Dialog>
 
+      {/* Admin Complete Modal */}
       <Dialog
         open={completeAdminModalOpen}
         onOpenChange={setCompleteAdminModalOpen}
@@ -1517,6 +1470,7 @@ export default function IssuesPage() {
         </DialogContent>
       </Dialog>
 
+      {/* View Issue Details Modal */}
       <Dialog open={viewModalOpen} onOpenChange={setViewModalOpen}>
         <DialogContent className="sm:max-w-4xl p-0 rounded-lg overflow-hidden shadow-lg">
           <DialogHeader className="p-6 bg-gradient-to-r from-blue-50 to-white">
@@ -1549,6 +1503,7 @@ export default function IssuesPage() {
         </DialogContent>
       </Dialog>
 
+      {/* Delete Confirmation Dialog */}
       <AlertDialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -1571,6 +1526,7 @@ export default function IssuesPage() {
         </AlertDialogContent>
       </AlertDialog>
 
+      {/* Reject Issue Dialog */}
       <AlertDialog open={rejectModalOpen} onOpenChange={setRejectModalOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

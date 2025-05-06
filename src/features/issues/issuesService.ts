@@ -158,3 +158,55 @@ export const addIssueComment = async (
   const response = await api.post(`/problems/${issueId}/comments`, { content });
   return response.data;
 };
+
+// Assign a moderator to an issue
+export const assignModerator = async (
+  issueId: string,
+  moderatorId: string
+): Promise<ProblemResponse> => {
+  const response = await api.post(
+    `/problems/${issueId}/assign-moderator/${moderatorId}`
+  );
+  return response.data;
+};
+
+// Reject an issue
+export const rejectIssue = async (
+  issueId: string,
+  comment: string
+): Promise<ProblemResponse> => {
+  const response = await api.post(`/problems/${issueId}/admin-review`, {
+    status: "declined",
+    comment,
+  });
+  return response.data;
+};
+
+// Complete an issue (for moderator)
+export const completeIssue = async (data: {
+  issueId: string;
+  formData: FormData;
+}): Promise<ProblemResponse> => {
+  const response = await api.post(
+    `/problems/${data.issueId}/complete`,
+    data.formData,
+    {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    }
+  );
+  return response.data;
+};
+
+// Admin complete issue
+export const adminCompleteIssue = async (
+  issueId: string,
+  comment: string
+): Promise<ProblemResponse> => {
+  const response = await api.post(`/problems/${issueId}/admin-review`, {
+    status: "done",
+    comment,
+  });
+  return response.data;
+};

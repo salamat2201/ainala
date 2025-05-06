@@ -1,4 +1,3 @@
-// src/features/issues/issuesSlice.ts
 import {
   createSlice,
   createAsyncThunk,
@@ -318,6 +317,104 @@ export const addIssueComment = createAsyncThunk(
   }
 );
 
+export const assignModerator = createAsyncThunk(
+  "issues/assignModerator",
+  async (
+    { issueId, moderatorId }: { issueId: string; moderatorId: string },
+    { rejectWithValue }
+  ) => {
+    try {
+      return await issuesService.assignModerator(issueId, moderatorId);
+    } catch (error: unknown) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "response" in error &&
+        error.response &&
+        typeof error.response === "object" &&
+        "data" in error.response
+      ) {
+        return rejectWithValue(error.response.data);
+      }
+      return rejectWithValue({ message: "Failed to assign moderator" });
+    }
+  }
+);
+
+export const rejectIssue = createAsyncThunk(
+  "issues/rejectIssue",
+  async (
+    { issueId, comment }: { issueId: string; comment: string },
+    { rejectWithValue }
+  ) => {
+    try {
+      return await issuesService.rejectIssue(issueId, comment);
+    } catch (error: unknown) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "response" in error &&
+        error.response &&
+        typeof error.response === "object" &&
+        "data" in error.response
+      ) {
+        return rejectWithValue(error.response.data);
+      }
+      return rejectWithValue({ message: "Failed to reject issue" });
+    }
+  }
+);
+
+// New thunk for completing an issue by a moderator
+export const completeIssue = createAsyncThunk(
+  "issues/completeIssue",
+  async (
+    { issueId, formData }: { issueId: string; formData: FormData },
+    { rejectWithValue }
+  ) => {
+    try {
+      return await issuesService.completeIssue({ issueId, formData });
+    } catch (error: unknown) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "response" in error &&
+        error.response &&
+        typeof error.response === "object" &&
+        "data" in error.response
+      ) {
+        return rejectWithValue(error.response.data);
+      }
+      return rejectWithValue({ message: "Failed to complete issue" });
+    }
+  }
+);
+
+// New thunk for admin completing an issue
+export const adminCompleteIssue = createAsyncThunk(
+  "issues/adminCompleteIssue",
+  async (
+    { issueId, comment }: { issueId: string; comment: string },
+    { rejectWithValue }
+  ) => {
+    try {
+      return await issuesService.adminCompleteIssue(issueId, comment);
+    } catch (error: unknown) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "response" in error &&
+        error.response &&
+        typeof error.response === "object" &&
+        "data" in error.response
+      ) {
+        return rejectWithValue(error.response.data);
+      }
+      return rejectWithValue({ message: "Failed to complete issue" });
+    }
+  }
+);
+
 export const selectIssueById = createSelector(
   [(state: RootState) => state.issues.issuesById, (_, issueId) => issueId],
   (issuesById, issueId) => issuesById[issueId] || null
@@ -476,7 +573,6 @@ const issuesSlice = createSlice({
         } else if ("problem_id" in issueData) {
           problemId = issueData.problem_id.toString();
         } else {
-          // Skip saving if we can't determine the problem_id
           return;
         }
 
@@ -635,6 +731,212 @@ const issuesSlice = createSlice({
       })
       .addCase(addIssueComment.rejected, (state) => {
         state.isSubmitting = false;
+      })
+      .addCase(assignModerator.pending, (state) => {
+        state.isSubmitting = true;
+        state.error = null;
+      })
+      .addCase(assignModerator.fulfilled, (state, action) => {
+        state.isSubmitting = false;
+        state.successMessage = "Moderator assigned successfully";
+
+        const issueId = action.meta.arg.issueId;
+
+        if (state.currentIssue) {
+          if ("data" in state.currentIssue && state.currentIssue.data) {
+            if (state.currentIssue.data.problem_id.toString() === issueId) {
+              state.currentIssue.data.status = "in_progress";
+            }
+          } else if (
+            "problem" in state.currentIssue &&
+            state.currentIssue.problem.problem_id.toString() === issueId
+          ) {
+            state.currentIssue.problem.status = "in_progress";
+          } else if (
+            "problem_id" in state.currentIssue &&
+            state.currentIssue.problem_id.toString() === issueId
+          ) {
+            state.currentIssue.status = "in_progress";
+          }
+        }
+
+        if (state.issuesById[issueId]) {
+          const issue = state.issuesById[issueId];
+          if ("problem" in issue) {
+            issue.problem.status = "in_progress";
+          } else if ("data" in issue && issue.data) {
+            issue.data.status = "in_progress";
+          } else if ("problem_id" in issue) {
+            issue.status = "in_progress";
+          }
+        }
+
+        if (state.userIssues && state.userIssues.data) {
+          state.userIssues.data = state.userIssues.data.map((issue) =>
+            issue.problem_id.toString() === issueId
+              ? { ...issue, status: "in_progress" }
+              : issue
+          );
+        }
+      })
+      .addCase(assignModerator.rejected, (state, action) => {
+        state.isSubmitting = false;
+        state.error = action.payload as string;
+      })
+      .addCase(rejectIssue.pending, (state) => {
+        state.isSubmitting = true;
+        state.error = null;
+      })
+      .addCase(rejectIssue.fulfilled, (state, action) => {
+        state.isSubmitting = false;
+        state.successMessage = "Issue rejected successfully";
+
+        const issueId = action.meta.arg.issueId;
+
+        if (state.currentIssue) {
+          if ("data" in state.currentIssue && state.currentIssue.data) {
+            if (state.currentIssue.data.problem_id.toString() === issueId) {
+              state.currentIssue.data.status = "declined";
+            }
+          } else if (
+            "problem" in state.currentIssue &&
+            state.currentIssue.problem.problem_id.toString() === issueId
+          ) {
+            state.currentIssue.problem.status = "declined";
+          } else if (
+            "problem_id" in state.currentIssue &&
+            state.currentIssue.problem_id.toString() === issueId
+          ) {
+            state.currentIssue.status = "declined";
+          }
+        }
+
+        if (state.issuesById[issueId]) {
+          const issue = state.issuesById[issueId];
+          if ("problem" in issue) {
+            issue.problem.status = "declined";
+          } else if ("data" in issue && issue.data) {
+            issue.data.status = "declined";
+          } else if ("problem_id" in issue) {
+            issue.status = "declined";
+          }
+        }
+
+        if (state.userIssues && state.userIssues.data) {
+          state.userIssues.data = state.userIssues.data.map((issue) =>
+            issue.problem_id.toString() === issueId
+              ? { ...issue, status: "declined" }
+              : issue
+          );
+        }
+      })
+      .addCase(rejectIssue.rejected, (state, action) => {
+        state.isSubmitting = false;
+        state.error = action.payload as string;
+      })
+      // Complete issue (moderator)
+      .addCase(completeIssue.pending, (state) => {
+        state.isSubmitting = true;
+        state.error = null;
+      })
+      .addCase(completeIssue.fulfilled, (state, action) => {
+        state.isSubmitting = false;
+        state.successMessage = "Issue marked as completed successfully";
+
+        const issueId = action.meta.arg.issueId;
+
+        if (state.currentIssue) {
+          if ("data" in state.currentIssue && state.currentIssue.data) {
+            if (state.currentIssue.data.problem_id.toString() === issueId) {
+              state.currentIssue.data.status = "in_review";
+            }
+          } else if (
+            "problem" in state.currentIssue &&
+            state.currentIssue.problem.problem_id.toString() === issueId
+          ) {
+            state.currentIssue.problem.status = "in_review";
+          } else if (
+            "problem_id" in state.currentIssue &&
+            state.currentIssue.problem_id.toString() === issueId
+          ) {
+            state.currentIssue.status = "in_review";
+          }
+        }
+
+        if (state.issuesById[issueId]) {
+          const issue = state.issuesById[issueId];
+          if ("problem" in issue) {
+            issue.problem.status = "in_review";
+          } else if ("data" in issue && issue.data) {
+            issue.data.status = "in_review";
+          } else if ("problem_id" in issue) {
+            issue.status = "in_review";
+          }
+        }
+
+        if (state.userIssues && state.userIssues.data) {
+          state.userIssues.data = state.userIssues.data.map((issue) =>
+            issue.problem_id.toString() === issueId
+              ? { ...issue, status: "in_review" }
+              : issue
+          );
+        }
+      })
+      .addCase(completeIssue.rejected, (state, action) => {
+        state.isSubmitting = false;
+        state.error = action.payload as string;
+      })
+      // Admin complete issue
+      .addCase(adminCompleteIssue.pending, (state) => {
+        state.isSubmitting = true;
+        state.error = null;
+      })
+      .addCase(adminCompleteIssue.fulfilled, (state, action) => {
+        state.isSubmitting = false;
+        state.successMessage = "Issue approved as completed successfully";
+
+        const issueId = action.meta.arg.issueId;
+
+        if (state.currentIssue) {
+          if ("data" in state.currentIssue && state.currentIssue.data) {
+            if (state.currentIssue.data.problem_id.toString() === issueId) {
+              state.currentIssue.data.status = "done";
+            }
+          } else if (
+            "problem" in state.currentIssue &&
+            state.currentIssue.problem.problem_id.toString() === issueId
+          ) {
+            state.currentIssue.problem.status = "done";
+          } else if (
+            "problem_id" in state.currentIssue &&
+            state.currentIssue.problem_id.toString() === issueId
+          ) {
+            state.currentIssue.status = "done";
+          }
+        }
+
+        if (state.issuesById[issueId]) {
+          const issue = state.issuesById[issueId];
+          if ("problem" in issue) {
+            issue.problem.status = "done";
+          } else if ("data" in issue && issue.data) {
+            issue.data.status = "done";
+          } else if ("problem_id" in issue) {
+            issue.status = "done";
+          }
+        }
+
+        if (state.userIssues && state.userIssues.data) {
+          state.userIssues.data = state.userIssues.data.map((issue) =>
+            issue.problem_id.toString() === issueId
+              ? { ...issue, status: "done" }
+              : issue
+          );
+        }
+      })
+      .addCase(adminCompleteIssue.rejected, (state, action) => {
+        state.isSubmitting = false;
+        state.error = action.payload as string;
       });
   },
 });
