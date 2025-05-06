@@ -90,6 +90,7 @@ export const fetchUserIssues = createAsyncThunk(
   async (_, { rejectWithValue, getState }) => {
     const state = getState() as RootState;
     const isAdmin = state.auth.user?.role === "admin";
+    const isModerator = state.auth.user?.role === "moderator";
 
     const currentTime = Date.now();
     const lastFetchTime = state.issues.lastFetchedAt || 0;
@@ -103,7 +104,7 @@ export const fetchUserIssues = createAsyncThunk(
     }
 
     try {
-      return await issuesService.getUserIssues(isAdmin);
+      return await issuesService.getUserIssues(isAdmin, isModerator);
     } catch (error: unknown) {
       if (
         error &&

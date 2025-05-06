@@ -18,10 +18,20 @@ export const getProblemResources = async (): Promise<ProblemResources> => {
 };
 
 export const getUserIssues = async (
-  isAdmin: boolean
+  isAdmin: boolean,
+  isModerator: boolean
 ): Promise<UserIssuesResponse> => {
-  // If user is admin, call /problems, otherwise call /user/problems
-  const endpoint = isAdmin ? "/problems" : "/user/problems";
+  // If user is admin, call /problems
+  // If user is moderator, call /moderator/problems
+  // Otherwise call /user/problems
+  let endpoint = "/user/problems";
+
+  if (isAdmin) {
+    endpoint = "/problems";
+  } else if (isModerator) {
+    endpoint = "/moderator/problems";
+  }
+
   const response = await api.get(endpoint);
   return response.data;
 };
@@ -192,7 +202,7 @@ export const completeIssue = async (data: {
   formData: FormData;
 }): Promise<ProblemResponse> => {
   const response = await api.post(
-    `/problems/${data.issueId}/complete`,
+    `/problems/${data.issueId}/report`,
     data.formData,
     {
       headers: {

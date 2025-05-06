@@ -270,7 +270,7 @@ export default function IssuesPage() {
   };
 
   const statuses = getStatusesForRole();
-  const defaultStatus = statuses[0].value;
+  const defaultStatus = isModerator ? "progress" : statuses[0].value;
   const [activeStatus, setActiveStatus] = useState(defaultStatus);
 
   useEffect(() => {
@@ -416,7 +416,7 @@ export default function IssuesPage() {
       formData.append("description", completeComment);
 
       resultPhotos.forEach((photo) => {
-        formData.append("photos", photo);
+        formData.append("photos[]", photo);
       });
 
       await dispatch(
