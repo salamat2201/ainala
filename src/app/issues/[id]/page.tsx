@@ -160,6 +160,13 @@ export default function IssuePage({
     }
   };
 
+  const handleCommentSubmit = () => {
+    // This will be called after a successful comment submission
+    setTimeout(() => {
+      scrollToComments();
+    }, 300); // Small delay to ensure the DOM has updated
+  };
+
   if (isLoadingIssue) {
     return (
       <div className="container max-w-[1200px] px-[15px] mx-auto py-8">
@@ -621,6 +628,7 @@ export default function IssuePage({
             className="border border-gray-200 rounded-lg bg-white shadow-sm overflow-hidden mb-6"
             ref={commentsRef}
             data-section="comments"
+            id="comments-section"
           >
             <CardHeader className="p-4 bg-gradient-to-r from-blue-50 to-white">
               <CardTitle className="text-lg font-semibold text-gray-900">
@@ -631,7 +639,10 @@ export default function IssuePage({
             <CardContent className="p-4">
               {isAuthenticated ? (
                 <div className="mb-6">
-                  <CommentForm problemId={issueId} />
+                  <CommentForm 
+                    problemId={issueId} 
+                    onSubmit={handleCommentSubmit}
+                  />
                 </div>
               ) : (
                 <div className="mb-6 p-4 bg-gray-50 rounded-lg text-center">

@@ -1,3 +1,4 @@
+// src/components/comments/CommentForm.tsx
 "use client";
 
 import { useState } from "react";
@@ -17,6 +18,7 @@ interface CommentFormProps {
   initialValue?: string;
   onCancel?: () => void;
   isEdit?: boolean;
+  onSubmit?: () => void;
 }
 
 export default function CommentForm({
@@ -25,6 +27,7 @@ export default function CommentForm({
   initialValue = "",
   onCancel,
   isEdit = false,
+  onSubmit,
 }: CommentFormProps) {
   const [text, setText] = useState(initialValue);
   const [localSubmitting, setLocalSubmitting] = useState(false);
@@ -38,39 +41,50 @@ export default function CommentForm({
     if (!text.trim() || !user) return;
     setLocalSubmitting(true);
     
-    if (isEdit && commentId) {
-      // For editing comments
-      await dispatch(editComment({ id: commentId, text: text.trim() }));
-      if (onCancel) onCancel();
-    } else {
-      // For adding new comments
-      // First dispatch optimistic update to show immediately in UI
-      dispatch(
-        addOptimisticComment({
-          problem_id: parseInt(problemId),
-          text: text.trim(),
-          user: {
-            id: parseInt(user.user_id),
-            name: user.name,
-            surname: user.surname || "",
-            photo_url: user.photo_url,
-          },
-        })
-      );
-      
-      // Then dispatch the actual API call
-      dispatch(
-        addComment({
-          problem_id: parseInt(problemId),
-          text: text.trim()
-        })
-      );
-      
-      // Clear form immediately after submission
-      if (!isEdit) setText("");
+    try {
+      if (isEdit && commentId) {
+        // For editing comments
+        await dispatch(editComment({ id: commentId, text: text.trim() })).unwrap();
+        if (onCancel) onCancel();
+      } else {
+        // For adding new comments
+        // First dispatch optimistic update to show immediately in UI
+        if (user.user_id) {
+          dispatch(
+            addOptimisticComment({
+              problem_id: parseInt(problemId),
+              text: text.trim(),
+              user: {
+                id: parseInt(user.user_id),
+                name: user.name,
+                surname: user.surname || "",
+                photo_url: user.photo_url,
+              },
+            })
+          );
+        }
+        
+        // Then dispatch the actual API call
+        const result = await dispatch(
+          addComment({
+            problem_id: parseInt(problemId),
+            text: text.trim()
+          })
+        ).unwrap();
+        
+        // Call the onSubmit callback if the API call was successful
+        if (result && result.status === true && onSubmit) {
+          onSubmit();
+        }
+        
+        // Clear form immediately after submission
+        if (!isEdit) setText("");
+      }
+    } catch (error) {
+      console.error("Failed to submit comment:", error);
+    } finally {
+      setLocalSubmitting(false);
     }
-    
-    setLocalSubmitting(false);
   };
 
   return (
