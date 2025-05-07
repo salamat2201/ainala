@@ -1,4 +1,3 @@
-// src/app/issues/[id]/page.tsx
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
@@ -39,6 +38,8 @@ import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { Skeleton } from "@/components/ui/skeleton";
 import { use } from "react";
+import { fetchComments } from "@/features/comments/commentsSlice";
+
 mapboxgl.accessToken =
   "pk.eyJ1IjoibWVpcm1hbi1pcy1yZWF0b3IiLCJhIjoiY2x5NjVnajRtMDc0ZjJsc2F3N2Q0NDRzbSJ9.13Tc_KoZqw1j0Fo79Eo1iw";
 
@@ -161,10 +162,13 @@ export default function IssuePage({
   };
 
   const handleCommentSubmit = () => {
-    // This will be called after a successful comment submission
-    setTimeout(() => {
-      scrollToComments();
-    }, 300); // Small delay to ensure the DOM has updated
+    if (issueId) {
+      dispatch(fetchComments(issueId));
+      
+      setTimeout(() => {
+        scrollToComments();
+      }, 300);
+    }
   };
 
   if (isLoadingIssue) {
