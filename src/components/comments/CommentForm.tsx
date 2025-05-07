@@ -5,11 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAppDispatch, useAppSelector } from "@/lib/store";
-import {
-  addComment,
-  editComment,
-  addOptimisticComment,
-} from "@/features/comments/commentsSlice";
+import { addComment, editComment } from "@/features/comments/commentsSlice";
 import { useAuth } from "@/hooks/useAuth";
 
 interface CommentFormProps {
@@ -37,46 +33,37 @@ export default function CommentForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (!text.trim() || !user) return;
     setLocalSubmitting(true);
-    
-    if (isEdit && commentId) {
-      // For editing comments
-      await dispatch(editComment({ id: commentId, text: text.trim() }));
-      if (onCancel) onCancel();
-    } else {
-      // For adding new comments
-      // First dispatch optimistic update to show immediately in UI
-      dispatch(
-        addOptimisticComment({
-          problem_id: parseInt(problemId),
-          text: text.trim(),
-          user: {
-            id: parseInt(user.user_id),
-            name: user.name,
-            surname: user.surname || "",
-            photo_url: user.photo_url,
-          },
-        })
-      );
-      
-      // Then dispatch the actual API call
-      dispatch(
-        addComment({
-          problem_id: parseInt(problemId),
-          text: text.trim()
-        })
-      );
-      
-      // Call the onSubmit callback if provided
-      if (onSubmit) onSubmit();
-      
-      // Clear form immediately after submission
-      if (!isEdit) setText("");
+
+    try {
+      if (isEdit && commentId) {
+        // For editing comments
+        await dispatch(
+          editComment({ id: commentId, text: text.trim() })
+        ).unwrap();
+        if (onCancel) onCancel();
+      } else {
+        // For adding new comments
+        await dispatch(
+          addComment({
+            problem_id: parseInt(problemId),
+            text: text.trim(),
+          })
+        ).unwrap();
+
+        // Call the onSubmit callback if provided
+        if (onSubmit) onSubmit();
+
+        // Clear form immediately after submission
+        if (!isEdit) setText("");
+      }
+    } catch (error) {
+      console.error("Error submitting comment:", error);
+    } finally {
+      setLocalSubmitting(false);
     }
-    
-    setLocalSubmitting(false);
   };
 
   return (

@@ -55,7 +55,7 @@ export default function IssuePage({
   const { currentIssue, isLoadingIssue, error } = useAppSelector(
     (state) => state.issues
   );
-  const { isAuthenticated } = useAppSelector((state) => state.auth);
+  const { isAuthenticated, user } = useAppSelector((state) => state.auth);
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
   const marker = useRef<mapboxgl.Marker | null>(null);
@@ -63,12 +63,23 @@ export default function IssuePage({
 
   const [isLiked, setIsLiked] = useState(false);
   const [likesCount, setLikesCount] = useState(0);
+  const [commentAdded, setCommentAdded] = useState(false);
 
   useEffect(() => {
     if (issueId) {
       dispatch(fetchPublicIssueById(issueId));
+      dispatch(fetchComments(issueId));
     }
   }, [dispatch, issueId]);
+
+  useEffect(() => {
+    if (commentAdded) {
+      setTimeout(() => {
+        dispatch(fetchComments(issueId));
+        setCommentAdded(false);
+      }, 500);
+    }
+  }, [commentAdded, dispatch, issueId]);
 
   useEffect(() => {
     if (currentIssue) {
@@ -163,11 +174,11 @@ export default function IssuePage({
 
   const handleCommentSubmit = () => {
     if (issueId) {
-      dispatch(fetchComments(issueId));
-      
+      setCommentAdded(true);
+
       setTimeout(() => {
         scrollToComments();
-      }, 300);
+      }, 800);
     }
   };
 
@@ -218,7 +229,7 @@ export default function IssuePage({
 
             <Card className="border border-gray-200 rounded-lg bg-white shadow-sm overflow-hidden mb-6">
               <CardHeader className="p-4">
-                <Skeleton className="h-6 w-40 mb-1" />
+                <Skeleton className="h-6 w-32 mb-1" />
               </CardHeader>
               <CardContent className="p-4">
                 <Skeleton className="h-[300px] w-full rounded-md mb-3" />
@@ -643,8 +654,8 @@ export default function IssuePage({
             <CardContent className="p-4">
               {isAuthenticated ? (
                 <div className="mb-6">
-                  <CommentForm 
-                    problemId={issueId} 
+                  <CommentForm
+                    problemId={issueId}
                     onSubmit={handleCommentSubmit}
                   />
                 </div>
