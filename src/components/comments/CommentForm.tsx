@@ -41,50 +41,42 @@ export default function CommentForm({
     if (!text.trim() || !user) return;
     setLocalSubmitting(true);
     
-    try {
-      if (isEdit && commentId) {
-        // For editing comments
-        await dispatch(editComment({ id: commentId, text: text.trim() })).unwrap();
-        if (onCancel) onCancel();
-      } else {
-        // For adding new comments
-        // First dispatch optimistic update to show immediately in UI
-        if (user.user_id) {
-          dispatch(
-            addOptimisticComment({
-              problem_id: parseInt(problemId),
-              text: text.trim(),
-              user: {
-                id: parseInt(user.user_id),
-                name: user.name,
-                surname: user.surname || "",
-                photo_url: user.photo_url,
-              },
-            })
-          );
-        }
-        
-        // Then dispatch the actual API call
-        const result = await dispatch(
-          addComment({
-            problem_id: parseInt(problemId),
-            text: text.trim()
-          })
-        ).unwrap();
-        
-        // Call the onSubmit callback if the API call was successful
-        if (result && result.status === true && onSubmit) {
-          onSubmit();
-        }
-        
-        // Clear form immediately after submission
-        if (!isEdit) setText("");
-      }
-    } catch (error) {
-      console.error("Failed to submit comment:", error);
-    } finally {
-      setLocalSubmitting(false);
+    if (isEdit && commentId) {
+      // For editing comments
+      await dispatch(editComment({ id: commentId, text: text.trim() }));
+      if (onCancel) onCancel();
+    } else {
+      // For adding new comments
+      // First dispatch optimistic update to show immediately in UI
+      dispatch(
+        addOptimisticComment({
+          problem_id: parseInt(problemId),
+          text: text.trim(),
+          user: {
+            id: parseInt(user.user_id),
+            name: user.name,
+            surname: user.surname || "",
+            photo_url: user.photo_url,
+          },
+        })
+      );
+      
+      // Then dispatch the actual API call
+      dispatch(
+        addComment({
+          problem_id: parseInt(problemId),
+          text: text.trim()
+        })
+      );
+      
+      // Call the onSubmit callback if provided
+      if (onSubmit) onSubmit();
+      
+      // Clear form immediately after submission
+      if (!isEdit) setText("");
     }
+    
+    setLocalSubmitting(false);
   };
 
   return (
