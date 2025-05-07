@@ -42,10 +42,6 @@ export const updateIssueLikeStatus = createAction<{
 export const fetchProblemResources = createAsyncThunk(
   "issues/fetchResources",
   async (_, { rejectWithValue, getState }) => {
-    const state = getState() as RootState;
-    if (state.issues.resources) {
-      return state.issues.resources;
-    }
     try {
       return await issuesService.getProblemResources();
     } catch (error: unknown) {

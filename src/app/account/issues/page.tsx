@@ -1,3 +1,4 @@
+// src/app/account/issues/page.tsx
 "use client";
 
 import { useState, useEffect, useRef } from "react";
@@ -723,6 +724,16 @@ export default function IssuesPage() {
     const hasLocationData =
       problem.location?.coordinates?.lat && problem.location?.coordinates?.lng;
 
+    const hasReportPhotos =
+      problem.report &&
+      problem.report.photos &&
+      problem.report.photos.length > 0;
+
+    const hasReportDescription = problem.report && problem.report.description;
+
+    const isInReviewOrDone =
+      problem.status === "in_review" || problem.status === "done";
+
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div>
@@ -866,14 +877,14 @@ export default function IssuesPage() {
             </div>
           </div>
 
-          {problem.report?.description && (
+          {hasReportDescription && (
             <div className="mb-4">
               <h3 className="text-lg font-semibold mb-2 flex items-center">
                 <FaInfoCircle className="text-blue-500 mr-2" size={16} />
                 Комментарий к решению
               </h3>
               <div className="p-4 bg-blue-50 rounded-md border border-blue-100">
-                <p className="text-gray-700">{problem.report.description}</p>
+                <p className="text-gray-700">{problem.report?.description}</p>
               </div>
             </div>
           )}
@@ -937,37 +948,27 @@ export default function IssuesPage() {
             </div>
           )}
 
-          {problem.status === "done" && problem.report && (
+          {isInReviewOrDone && hasReportPhotos && (
             <>
               <h3 className="text-lg font-semibold mt-6 mb-3 flex items-center">
                 <FaCheck className="text-green-500 mr-2" size={16} />
                 Результат решения
               </h3>
-              {problem.report.photos && problem.report.photos.length > 0 ? (
-                <div className="grid grid-cols-1 gap-4">
-                  {problem.report.photos.map((photo, index) => (
-                    <div
-                      key={index}
-                      className="relative aspect-video rounded-lg overflow-hidden border border-gray-200 shadow-sm"
-                    >
-                      <Image
-                        src={photo}
-                        alt={`Результат решения ${index + 1}`}
-                        fill
-                        className="object-cover"
-                      />
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-10 bg-gray-50 rounded-lg border border-gray-200">
-                  <FaFileUpload
-                    className="mx-auto text-gray-400 mb-2"
-                    size={24}
-                  />
-                  <p className="text-gray-500">Нет фотографий решения</p>
-                </div>
-              )}
+              <div className="grid grid-cols-1 gap-4">
+                {problem.report?.photos.map((photo, index) => (
+                  <div
+                    key={index}
+                    className="relative aspect-video rounded-lg overflow-hidden border border-gray-200 shadow-sm"
+                  >
+                    <Image
+                      src={photo}
+                      alt={`Результат решения ${index + 1}`}
+                      fill
+                      className="object-cover"
+                    />
+                  </div>
+                ))}
+              </div>
             </>
           )}
         </div>
