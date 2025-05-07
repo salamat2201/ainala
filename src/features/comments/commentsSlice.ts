@@ -1,4 +1,3 @@
-// src/features/comments/commentsSlice.ts
 import { createSlice, createAsyncThunk, createAction } from "@reduxjs/toolkit";
 import * as commentsService from "./commentsService";
 
@@ -31,7 +30,6 @@ interface CommentsState {
   success: boolean;
 }
 
-// Define a type for API errors
 interface ApiError {
   response?: {
     data?: {
@@ -78,7 +76,8 @@ export const addComment = createAsyncThunk(
   "comments/addComment",
   async (data: { problem_id: number; text: string }, { rejectWithValue }) => {
     try {
-      return await commentsService.createComment(data);
+      const response = await commentsService.createComment(data);
+      return response;
     } catch (error: unknown) {
       const typedError = error as ApiError;
       return rejectWithValue(
@@ -184,14 +183,16 @@ const commentsSlice = createSlice({
         state.isSubmitting = false;
         state.success = true;
 
-        // Находим и заменяем оптимистичный комментарий на реальный
         const optimisticIndex = state.items.findIndex(
           (comment) =>
             comment.isOptimistic && comment.text === action.meta.arg.text
         );
 
         if (optimisticIndex !== -1) {
-          state.items[optimisticIndex] = action.payload;
+          state.items[optimisticIndex] = {
+            ...action.payload,
+            isOptimistic: false,
+          };
         } else {
           state.items.unshift(action.payload);
         }
@@ -199,8 +200,6 @@ const commentsSlice = createSlice({
       .addCase(addComment.rejected, (state, action) => {
         state.isSubmitting = false;
         state.error = action.payload as string;
-
-        // Удаляем оптимистичные комментарии в случае ошибки
         state.items = state.items.filter((comment) => !comment.isOptimistic);
       })
       .addCase(editComment.pending, (state) => {
@@ -215,7 +214,11 @@ const commentsSlice = createSlice({
           (comment) => comment.id.toString() === action.meta.arg.id
         );
         if (index !== -1) {
-          state.items[index].text = action.meta.arg.text;
+          state.items[index] = {
+            ...state.items[index],
+            text: action.meta.arg.text,
+            updated_at: new Date().toISOString(),
+          };
         }
       })
       .addCase(editComment.rejected, (state, action) => {

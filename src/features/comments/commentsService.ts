@@ -1,4 +1,3 @@
-// src/features/comments/commentsService.ts
 import api from "@/lib/api";
 
 // Get all comments for a problem

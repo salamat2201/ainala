@@ -1,16 +1,15 @@
-// src/components/comments/CommentForm.tsx
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAppDispatch, useAppSelector } from "@/lib/store";
 import {
   addComment,
   editComment,
-  resetCommentState,
   addOptimisticComment,
 } from "@/features/comments/commentsSlice";
+import { useAuth } from "@/hooks/useAuth";
 
 interface CommentFormProps {
   problemId: string;
@@ -30,54 +29,48 @@ export default function CommentForm({
   const [text, setText] = useState(initialValue);
   const [localSubmitting, setLocalSubmitting] = useState(false);
   const dispatch = useAppDispatch();
-  const { isSubmitting, success } = useAppSelector((state) => state.comments);
-  const { user } = useAppSelector((state) => state.auth);
-
-  useEffect(() => {
-    if (success && !isSubmitting) {
-      if (!isEdit) {
-        setText("");
-      }
-
-      if (isEdit && onCancel) {
-        onCancel();
-      }
-
-      dispatch(resetCommentState());
-    }
-  }, [success, isSubmitting, dispatch, onCancel, isEdit]);
+  const { isSubmitting } = useAppSelector((state) => state.comments);
+  const { user } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!text.trim()) return;
-
+    
+    if (!text.trim() || !user) return;
     setLocalSubmitting(true);
-
-    try {
-      if (isEdit && commentId) {
-        await dispatch(editComment({ id: commentId, text }));
-      } else {
-        if (user) {
-          // Добавляем оптимистичный комментарий сразу в интерфейс
-          dispatch(
-            addOptimisticComment({
-              problem_id: parseInt(problemId),
-              text,
-              user: {
-                id: user.id,
-                name: user.name,
-                surname: user.surname,
-                photo_url: user.photo_url,
-              },
-            })
-          );
-        }
-
-        await dispatch(addComment({ problem_id: parseInt(problemId), text }));
-      }
-    } finally {
-      setLocalSubmitting(false);
+    
+    if (isEdit && commentId) {
+      // For editing comments
+      await dispatch(editComment({ id: commentId, text: text.trim() }));
+      if (onCancel) onCancel();
+    } else {
+      // For adding new comments
+      // First dispatch optimistic update to show immediately in UI
+      dispatch(
+        addOptimisticComment({
+          problem_id: parseInt(problemId),
+          text: text.trim(),
+          user: {
+            id: parseInt(user.user_id),
+            name: user.name,
+            surname: user.surname || "",
+            photo_url: user.photo_url,
+          },
+        })
+      );
+      
+      // Then dispatch the actual API call
+      dispatch(
+        addComment({
+          problem_id: parseInt(problemId),
+          text: text.trim()
+        })
+      );
+      
+      // Clear form immediately after submission
+      if (!isEdit) setText("");
     }
+    
+    setLocalSubmitting(false);
   };
 
   return (
@@ -87,7 +80,7 @@ export default function CommentForm({
         value={text}
         onChange={(e) => setText(e.target.value)}
         className="w-full min-h-[100px] p-3 border border-gray-300 rounded-md"
-        disabled={localSubmitting}
+        disabled={localSubmitting || isSubmitting}
       />
       <div className="flex justify-end space-x-2">
         {isEdit && onCancel && (
@@ -95,21 +88,21 @@ export default function CommentForm({
             type="button"
             variant="outline"
             onClick={onCancel}
-            disabled={localSubmitting}
+            disabled={localSubmitting || isSubmitting}
           >
             Отмена
           </Button>
         )}
         <Button
           type="submit"
-          disabled={localSubmitting || !text.trim()}
+          disabled={localSubmitting || isSubmitting || !text.trim()}
           className={`${
             isEdit
               ? "bg-yellow-500 hover:bg-yellow-600"
               : "bg-blue-500 hover:bg-blue-600"
           } text-white`}
         >
-          {localSubmitting
+          {localSubmitting || isSubmitting
             ? isEdit
               ? "Обновление..."
               : "Отправка..."
