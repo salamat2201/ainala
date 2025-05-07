@@ -11,6 +11,8 @@ import {
   LogoutResponse,
   UserResponse,
   UpdateUserRequest,
+  ChangePasswordRequest,
+  ChangePasswordResponse,
 } from "./types";
 
 // Register a new user
@@ -80,6 +82,14 @@ export const updateUserProfile = async (
     const response = await api.post("/user", userData);
     return response.data;
   }
+};
+
+// Change user password
+export const changeUserPassword = async (
+  passwordData: ChangePasswordRequest
+): Promise<ChangePasswordResponse> => {
+  const response = await api.post("/user/change-password", passwordData);
+  return response.data;
 };
 
 // Delete user profile photo

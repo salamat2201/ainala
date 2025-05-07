@@ -26,6 +26,12 @@ export interface UpdateUserRequest {
   photo?: File | null;
 }
 
+export interface ChangePasswordRequest {
+  old_password: string;
+  new_password: string;
+  new_password_confirmation: string;
+}
+
 // Response types
 export interface LoginResponse {
   message: string;
@@ -55,6 +61,10 @@ export interface UserResponse {
   status: string;
   created_at: string;
   updated_at: string;
+}
+
+export interface ChangePasswordResponse {
+  message: string;
 }
 
 // State type

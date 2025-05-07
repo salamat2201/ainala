@@ -1,15 +1,34 @@
-// src/app/account/page.tsx
+// src/app/account/profile/page.tsx
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
-import Link from "next/link";
+import { useState, useEffect, useRef } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
 import {
-  FaPlusCircle,
-  FaChartLine,
-  FaCheckCircle,
-  FaClock,
+  FaUser,
+  FaEnvelope,
+  FaLock,
+  FaEye,
+  FaEyeSlash,
+  FaCamera,
 } from "react-icons/fa";
+import { useAppDispatch, useAppSelector } from "@/lib/store";
+import {
+  updateProfile,
+  deletePhoto,
+  changePassword,
+} from "@/features/auth/authSlice";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import {
   Card,
   CardContent,
@@ -17,411 +36,577 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { useAppSelector, useAppDispatch } from "@/lib/store";
-import { fetchUserIssues } from "@/features/issues/issuesSlice";
-import { formatDate, getStatusName } from "@/lib/utils";
-import { UserIssue } from "@/features/issues/types";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Label } from "@/components/ui/label";
 
-// Определяем интерфейс для обработанной проблемы
-interface ProcessedIssue {
-  id: string;
-  title: string;
-  description: string;
-  status: string;
-  category: string;
-  createdAt: string;
-}
+const profileSchema = z.object({
+  name: z.string().min(2, "Имя должно содержать не менее 2 символов"),
+  surname: z.string().optional(),
+  email: z.string().email("Неверный формат email"),
+});
 
-export default function AccountPage() {
-  const dispatch = useAppDispatch();
+const passwordSchema = z
+  .object({
+    old_password: z.string().min(6, "Пароль должен быть не менее 6 символов"),
+    new_password: z.string().min(6, "Пароль должен быть не менее 6 символов"),
+    new_password_confirmation: z
+      .string()
+      .min(6, "Пароль должен быть не менее 6 символов"),
+  })
+  .refine((data) => data.new_password === data.new_password_confirmation, {
+    message: "Пароли не совпадают",
+    path: ["new_password_confirmation"],
+  });
+
+type ProfileFormData = z.infer<typeof profileSchema>;
+type PasswordFormData = z.infer<typeof passwordSchema>;
+
+export default function ProfilePage() {
   const { user } = useAppSelector((state) => state.auth);
-  const { userIssues, isLoadingIssues } = useAppSelector((state) => state.issues);
-  const [date, setDate] = useState<Date>(new Date());
+  const dispatch = useAppDispatch();
+
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [loadingProfile, setLoadingProfile] = useState(false);
+  const [loadingPassword, setLoadingPassword] = useState(false);
+  const [loadingPhoto, setLoadingPhoto] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [selectedPhoto, setSelectedPhoto] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [formChanged, setFormChanged] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const profileForm = useForm<ProfileFormData>({
+    resolver: zodResolver(profileSchema),
+    defaultValues: {
+      name: user?.name || "",
+      surname: user?.surname || "",
+      email: user?.email || "",
+    },
+  });
+
+  const passwordForm = useForm<PasswordFormData>({
+    resolver: zodResolver(passwordSchema),
+    defaultValues: {
+      old_password: "",
+      new_password: "",
+      new_password_confirmation: "",
+    },
+  });
 
   useEffect(() => {
-    dispatch(fetchUserIssues());
-  }, [dispatch]);
-
-  const issuesData = useMemo(() => {
-    if (!userIssues || !userIssues.data) return [];
-    return userIssues.data.map((issue: UserIssue): ProcessedIssue => ({
-      id: issue.problem_id.toString(),
-      title: issue.title,
-      description: issue.description,
-      status: issue.status === 'pending' ? 'to do' : 
-              issue.status === 'in_progress' ? 'progress' :
-              issue.status === 'in_review' ? 'review' :
-              issue.status === 'done' ? 'done' :
-              issue.status === 'declined' ? 'reject' : 'to do',
-      category: issue.category?.id?.toString() || "",
-      createdAt: issue.created_at,
-    }));
-  }, [userIssues]);
-
-  const filteredIssues = useMemo(() => {
-    return issuesData.filter((issue: ProcessedIssue) => {
-      const issueDate = new Date(issue.createdAt);
-      return (
-        issueDate.getDate() === date.getDate() &&
-        issueDate.getMonth() === date.getMonth() &&
-        issueDate.getFullYear() === date.getFullYear()
-      );
-    });
-  }, [issuesData, date]);
-
-  const latestIssues = useMemo(() => {
-    return [...issuesData]
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-      .slice(0, 3);
-  }, [issuesData]);
-
-  const stats = useMemo(() => {
-    if (!userIssues || !userIssues.meta) {
-      return {
-        total: 0,
-        done: 0,
-        inProgress: 0,
-        todo: 0,
-      };
+    if (user) {
+      profileForm.reset({
+        name: user.name,
+        surname: user.surname || "",
+        email: user.email,
+      });
     }
+  }, [user, profileForm]);
 
-    return {
-      total: userIssues.meta.all_problems_count,
-      done: userIssues.meta.done_problems_count,
-      inProgress: userIssues.meta.in_progress_problems_count,
-      todo: userIssues.meta.pending_problems_count,
-    };
-  }, [userIssues]);
-
-  const hasIssueOnDate = (day: Date) => {
-    return issuesData.some((issue: ProcessedIssue) => {
-      const issueDate = new Date(issue.createdAt);
-      return (
-        day.getDate() === issueDate.getDate() &&
-        day.getMonth() === issueDate.getMonth() &&
-        day.getFullYear() === issueDate.getFullYear()
-      );
+  // Watch for form changes
+  useEffect(() => {
+    const subscription = profileForm.watch((value, { type }) => {
+      if (type === "change") {
+        const formValues = profileForm.getValues();
+        if (
+          formValues.name !== user?.name ||
+          formValues.surname !== (user?.surname || "") ||
+          formValues.email !== user?.email
+        ) {
+          setFormChanged(true);
+        } else {
+          setFormChanged(false);
+        }
+      }
     });
+
+    return () => subscription.unsubscribe();
+  }, [profileForm, user]);
+
+  const onProfileSubmit = async (data: ProfileFormData) => {
+    setLoadingProfile(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      await dispatch(
+        updateProfile({
+          name: data.name,
+          surname: data.surname,
+          email: data.email,
+        })
+      ).unwrap();
+
+      setSuccess("Профиль успешно обновлен");
+      setFormChanged(false);
+    } catch (error: unknown) {
+      setError(
+        typeof error === "string" ? error : "Ошибка при обновлении профиля"
+      );
+    } finally {
+      setLoadingProfile(false);
+    }
   };
 
-  const renderCalendar = () => {
-    const year = date.getFullYear();
-    const month = date.getMonth();
+  const onPasswordSubmit = async (data: PasswordFormData) => {
+    setLoadingPassword(true);
+    setError(null);
+    setSuccess(null);
 
-    const firstDay = new Date(year, month, 1);
-    const lastDay = new Date(year, month + 1, 0);
+    try {
+      await dispatch(
+        changePassword({
+          old_password: data.old_password,
+          new_password: data.new_password,
+          new_password_confirmation: data.new_password_confirmation,
+        })
+      ).unwrap();
 
-    const firstDayIndex = firstDay.getDay();
-    const daysInMonth = lastDay.getDate();
+      passwordForm.reset({
+        old_password: "",
+        new_password: "",
+        new_password_confirmation: "",
+      });
 
-    const today = new Date();
-    const days = [];
-
-    for (let i = 0; i < firstDayIndex; i++) {
-      days.push(<div key={`empty-${i}`} className="h-8 w-8 mx-auto"></div>);
-    }
-
-    for (let day = 1; day <= daysInMonth; day++) {
-      const dayDate = new Date(year, month, day);
-      const hasIssue = hasIssueOnDate(dayDate);
-      const isSelected = date.getDate() === day;
-      const isToday =
-        today.getDate() === day &&
-        today.getMonth() === month &&
-        today.getFullYear() === year;
-
-      days.push(
-        <button
-          key={day}
-          onClick={() => setDate(new Date(year, month, day))}
-          className={`h-8 w-8 mx-auto rounded-full flex items-center justify-center text-sm ${
-            isToday
-              ? "bg-blue-100 text-blue-600 font-bold"
-              : isSelected
-              ? "bg-blue-500 text-white"
-              : hasIssue
-              ? "bg-blue-50 text-blue-600 font-medium"
-              : "text-gray-700 hover:bg-gray-100"
-          }`}
-        >
-          {day}
-        </button>
+      setSuccess("Пароль успешно изменен");
+    } catch (error: unknown) {
+      setError(
+        typeof error === "string" ? error : "Ошибка при изменении пароля"
       );
+    } finally {
+      setLoadingPassword(false);
     }
-
-    return days;
   };
 
-  if (isLoadingIssues) {
-    return (
-      <div className="space-y-6">
-        <div className="flex items-center justify-center h-32">
-          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
-        </div>
-      </div>
-    );
-  }
+  const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      setSelectedPhoto(file);
+
+      // Create a preview URL
+      const objectUrl = URL.createObjectURL(file);
+      setPhotoPreview(objectUrl);
+
+      // Don't automatically upload - user will click the Upload button
+    }
+  };
+
+  const handlePhotoUpload = async () => {
+    if (!selectedPhoto) return;
+
+    setLoadingPhoto(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      await dispatch(
+        updateProfile({
+          photo: selectedPhoto,
+        })
+      ).unwrap();
+
+      setSuccess("Фотография успешно обновлена");
+      setSelectedPhoto(null);
+    } catch (error: unknown) {
+      setError(
+        typeof error === "string" ? error : "Ошибка при загрузке фотографии"
+      );
+    } finally {
+      setLoadingPhoto(false);
+    }
+  };
+
+  const handlePhotoDelete = async () => {
+    if (!user?.photo_url) return;
+
+    setLoadingPhoto(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      await dispatch(deletePhoto()).unwrap();
+      setSuccess("Фотография успешно удалена");
+      setPhotoPreview(null);
+    } catch (error: unknown) {
+      setError(
+        typeof error === "string" ? error : "Ошибка при удалении фотографии"
+      );
+    } finally {
+      setLoadingPhoto(false);
+    }
+  };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <div className="bg-gray-50 py-6">
+      <div className="container max-w-[1200px] px-[15px] mx-auto space-y-6">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">
-            Добро пожаловать, {user?.name}
+            Профиль
           </h1>
           <p className="text-gray-500">
-            Управляйте своими городскими проблемами и отслеживайте их решение
+            Управляйте своими персональными данными и безопасностью
           </p>
-        </div>
-        <Link href="/account/add-issue">
-          <Button className="w-full sm:w-auto bg-blue-500 text-white hover:bg-blue-600 h-10 px-4 py-2 rounded-md flex items-center">
-            <FaPlusCircle className="mr-2" />
-            Добавить проблему
-          </Button>
-        </Link>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <Card className="border border-gray-200 rounded-lg bg-white shadow-sm overflow-hidden">
-              <CardHeader className="flex flex-row items-center justify-between p-4 bg-gradient-to-r from-blue-50 to-white">
-                <CardTitle className="text-sm font-medium text-gray-900">
-                  Всего проблем
-                </CardTitle>
-                <FaChartLine className="h-4 w-4 text-blue-500" />
-              </CardHeader>
-              <CardContent className="p-4 pt-0">
-                <p className="text-2xl font-bold text-gray-900 mt-2">
-                  {stats.total}
-                </p>
-              </CardContent>
-            </Card>
-            <Card className="border border-gray-200 rounded-lg bg-white shadow-sm overflow-hidden">
-              <CardHeader className="flex flex-row items-center justify-between p-4 bg-gradient-to-r from-green-50 to-white">
-                <CardTitle className="text-sm font-medium text-gray-900">
-                  Решено
-                </CardTitle>
-                <FaCheckCircle className="h-4 w-4 text-green-500" />
-              </CardHeader>
-              <CardContent className="p-4 pt-0">
-                <p className="text-2xl font-bold text-gray-900 mt-2">
-                  {stats.done}
-                </p>
-              </CardContent>
-            </Card>
-            <Card className="border border-gray-200 rounded-lg bg-white shadow-sm overflow-hidden">
-              <CardHeader className="flex flex-row items-center justify-between p-4 bg-gradient-to-r from-yellow-50 to-white">
-                <CardTitle className="text-sm font-medium text-gray-900">
-                  В работе
-                </CardTitle>
-                <FaClock className="h-4 w-4 text-yellow-500" />
-              </CardHeader>
-              <CardContent className="p-4 pt-0">
-                <p className="text-2xl font-bold text-gray-900 mt-2">
-                  {stats.inProgress}
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-
-          <Card className="border border-gray-200 rounded-lg bg-white shadow-sm overflow-hidden">
-            <CardHeader className="p-4 sm:p-6 bg-gradient-to-r from-blue-50 to-white">
-              <CardTitle className="text-xl sm:text-2xl font-semibold text-gray-900">
-                Последние проблемы
-              </CardTitle>
-              <CardDescription className="text-sm text-gray-500">
-                Список ваших последних проблем для быстрого доступа
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="p-0">
-              {latestIssues.length > 0 ? (
-                <div className="divide-y divide-gray-100">
-                  {latestIssues.map((issue: ProcessedIssue) => (
-                    <div
-                      key={issue.id}
-                      className="p-4 hover:bg-gray-50 transition-colors"
-                    >
-                      <div className="flex justify-between mb-2">
-                        <h3 className="font-medium text-gray-900 text-base">
-                          {issue.title}
-                        </h3>
-                        <span
-                          className={`text-xs font-medium px-2 py-1 rounded-full flex-shrink-0 ${
-                            issue.status === "done"
-                              ? "bg-green-100 text-green-800"
-                              : issue.status === "progress"
-                              ? "bg-yellow-100 text-yellow-800"
-                              : "bg-gray-100 text-gray-800"
-                          }`}
-                        >
-                          {getStatusName(issue.status)}
-                        </span>
-                      </div>
-                      <p className="text-sm text-gray-500 line-clamp-2 mb-2">
-                        {issue.description}
-                      </p>
-                      <div className="flex items-center text-xs text-gray-500">
-                        <span className="inline-flex items-center">
-                          <svg
-                            className="mr-1 h-3 w-3"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke="currentColor"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-                            />
-                          </svg>
-                          {formatDate(issue.createdAt)}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-8 bg-gray-50">
-                  <p className="text-gray-500">У вас пока нет проблем</p>
-                  <Link href="/account/add-issue">
-                    <Button className="mt-4 bg-blue-500 text-white hover:bg-blue-600 h-10 px-4 py-2 rounded-md">
-                      Добавить проблему
-                    </Button>
-                  </Link>
-                </div>
-              )}
-            </CardContent>
-          </Card>
         </div>
 
         <div className="space-y-6">
           <Card className="border border-gray-200 rounded-lg bg-white shadow-sm overflow-hidden">
-            <CardHeader className="p-4 bg-gradient-to-r from-blue-50 to-white">
+            <CardHeader className="p-4 sm:p-6 bg-gradient-to-r from-blue-50 to-white">
               <CardTitle className="text-xl sm:text-2xl font-semibold text-gray-900">
-                Календарь активности
+                Аватар
               </CardTitle>
+              <CardDescription className="text-sm text-gray-500">
+                Изображение, которое будет отображаться в вашем профиле
+              </CardDescription>
             </CardHeader>
-            <CardContent className="p-4">
-              <div className="flex justify-between items-center mb-4">
-                <button
-                  className="p-1 rounded-full hover:bg-gray-100"
-                  onClick={() => {
-                    const newDate = new Date(date);
-                    newDate.setMonth(newDate.getMonth() - 1);
-                    setDate(newDate);
-                  }}
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="24"
-                    height="24"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="h-5 w-5"
-                  >
-                    <path d="M15 18l-6-6 6-6" />
-                  </svg>
-                </button>
-
-                <h3 className="text-lg font-medium">
-                  {new Intl.DateTimeFormat("ru-RU", {
-                    month: "long",
-                    year: "numeric",
-                  }).format(date)}
-                </h3>
-
-                <button
-                  className="p-1 rounded-full hover:bg-gray-100"
-                  onClick={() => {
-                    const newDate = new Date(date);
-                    newDate.setMonth(newDate.getMonth() + 1);
-                    setDate(newDate);
-                  }}
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="24"
-                    height="24"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="h-5 w-5"
-                  >
-                    <path d="M9 18l6-6-6-6" />
-                  </svg>
-                </button>
-              </div>
-
-              <div className="grid grid-cols-7 gap-1 mb-2 text-center">
-                <div className="text-sm font-medium">Вс</div>
-                <div className="text-sm font-medium">Пн</div>
-                <div className="text-sm font-medium">Вт</div>
-                <div className="text-sm font-medium">Ср</div>
-                <div className="text-sm font-medium">Чт</div>
-                <div className="text-sm font-medium">Пт</div>
-                <div className="text-sm font-medium">Сб</div>
-              </div>
-
-              <div className="grid grid-cols-7 gap-1 text-center">
-                {renderCalendar()}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border border-gray-200 rounded-lg bg-white shadow-sm overflow-hidden">
-            <CardHeader className="p-4 bg-gradient-to-r from-blue-50 to-white">
-              <CardTitle className="text-xl sm:text-2xl font-semibold text-gray-900">
-                Проблемы за {formatDate(date)}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-4 pt-2">
-              {filteredIssues.length > 0 ? (
-                <div className="space-y-4 mt-2">
-                  {filteredIssues.map((issue: ProcessedIssue) => (
-                    <div
-                      key={issue.id}
-                      className="flex items-center justify-between p-3 hover:bg-gray-50 rounded-md border border-gray-100 transition-colors"
+            <CardContent className="p-4 sm:p-6 pt-0">
+              <div className="flex flex-col sm:flex-row items-center gap-6 mt-4">
+                <Avatar className="h-20 w-20 relative rounded-full overflow-hidden border-4 border-blue-100">
+                  {photoPreview ? (
+                    <AvatarImage src={photoPreview} alt={user?.name} />
+                  ) : user?.photo_url ? (
+                    <AvatarImage src={user.photo_url} alt={user?.name} />
+                  ) : (
+                    <AvatarFallback className="bg-blue-500 text-white text-2xl flex items-center justify-center">
+                      {user?.name?.charAt(0)?.toUpperCase()}
+                    </AvatarFallback>
+                  )}
+                </Avatar>
+                <div>
+                  <div className="mb-4">
+                    <Label
+                      htmlFor="avatar"
+                      className="block text-sm font-medium mb-2"
                     >
-                      <div>
-                        <h3 className="font-medium text-gray-900">
-                          {issue.title}
-                        </h3>
-                        <p className="text-sm text-gray-500">
-                          {issue.description.substring(0, 40)}...
-                        </p>
-                      </div>
-                      <div>
-                        <span
-                          className={`text-xs font-medium px-2 py-1 rounded-full ${
-                            issue.status === "done"
-                              ? "bg-green-100 text-green-800"
-                              : issue.status === "progress"
-                              ? "bg-yellow-100 text-yellow-800"
-                              : "bg-gray-100 text-gray-800"
-                          }`}
+                      {photoPreview ? "Фото выбрано" : "Выберите новый аватар"}
+                    </Label>
+                    <div className="flex flex-col xs:flex-row items-center gap-2">
+                      <input
+                        ref={fileInputRef}
+                        id="avatar"
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={handlePhotoSelect}
+                      />
+                      <Button
+                        className="w-full xs:w-auto bg-blue-500 text-white hover:bg-blue-600 flex items-center h-10 px-4 py-2 rounded-md"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={loadingPhoto}
+                      >
+                        <FaCamera className="mr-2" />
+                        Выбрать файл
+                      </Button>
+                      {photoPreview && (
+                        <Button
+                          className="w-full xs:w-auto bg-green-600 hover:bg-green-700 text-white h-10 px-4 py-2 rounded-md"
+                          onClick={handlePhotoUpload}
+                          disabled={loadingPhoto || !selectedPhoto}
                         >
-                          {getStatusName(issue.status)}
-                        </span>
-                      </div>
+                          {loadingPhoto ? "Загрузка..." : "Загрузить"}
+                        </Button>
+                      )}
+                      <Button
+                        className="w-full xs:w-auto text-white bg-red-500 hover:bg-red-600 h-10 px-4 py-2 rounded-md"
+                        onClick={handlePhotoDelete}
+                        disabled={
+                          loadingPhoto || (!user?.photo_url && !photoPreview)
+                        }
+                      >
+                        Удалить
+                      </Button>
                     </div>
-                  ))}
+                  </div>
+                  <p className="text-xs text-gray-500">
+                    Рекомендуемый размер: 256x256 пикселей. Формат: JPG или PNG.
+                  </p>
                 </div>
-              ) : (
-                <div className="text-center text-[15px] py-8 bg-gray-50 rounded-lg mt-4">
-                  <p className="text-gray-500">Нет проблем за выбранную дату</p>
-                </div>
-              )}
+              </div>
             </CardContent>
           </Card>
+
+          <Tabs defaultValue="profile" className="w-full">
+            <TabsList className="grid w-full grid-cols-2 mb-4 h-10 items-center justify-center rounded-md bg-gray-100 p-1 text-gray-500">
+              <TabsTrigger
+                value="profile"
+                className="inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium data-[state=active]:bg-white data-[state=active]:text-blue-500 data-[state=active]:shadow-sm"
+              >
+                Профиль
+              </TabsTrigger>
+              <TabsTrigger
+                value="password"
+                className="inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium data-[state=active]:bg-white data-[state=active]:text-blue-500 data-[state=active]:shadow-sm"
+              >
+                Безопасность
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="profile" className="space-y-4">
+              <Card className="border border-gray-200 rounded-lg bg-white shadow-sm overflow-hidden">
+                <CardHeader className="p-4 sm:p-6 bg-gradient-to-r from-blue-50 to-white">
+                  <CardTitle className="text-xl sm:text-2xl font-semibold text-gray-900">
+                    Личная информация
+                  </CardTitle>
+                  <CardDescription className="text-sm text-gray-500">
+                    Обновите свои личные данные
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="p-4 sm:p-6 pt-0">
+                  <Form {...profileForm}>
+                    <form
+                      onSubmit={profileForm.handleSubmit(onProfileSubmit)}
+                      className="space-y-4 mt-4"
+                    >
+                      <FormField
+                        control={profileForm.control}
+                        name="name"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-sm font-medium">
+                              Имя
+                            </FormLabel>
+                            <div className="relative">
+                              <FormControl>
+                                <Input
+                                  placeholder="Иван"
+                                  {...field}
+                                  className="!pl-10 h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm"
+                                />
+                              </FormControl>
+                              <FaUser className="absolute left-3 top-3 h-4 w-4 text-blue-400" />
+                            </div>
+                            <FormMessage className="text-sm font-medium text-red-500" />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={profileForm.control}
+                        name="surname"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-sm font-medium">
+                              Фамилия
+                            </FormLabel>
+                            <div className="relative">
+                              <FormControl>
+                                <Input
+                                  placeholder="Иванов"
+                                  {...field}
+                                  className="!pl-10 h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm"
+                                />
+                              </FormControl>
+                              <FaUser className="absolute left-3 top-3 h-4 w-4 text-blue-400" />
+                            </div>
+                            <FormMessage className="text-sm font-medium text-red-500" />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={profileForm.control}
+                        name="email"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-sm font-medium">
+                              Email
+                            </FormLabel>
+                            <div className="relative">
+                              <FormControl>
+                                <Input
+                                  placeholder="email@example.com"
+                                  {...field}
+                                  disabled={true}
+                                  className="!pl-10 h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm"
+                                />
+                              </FormControl>
+                              <FaEnvelope className="absolute left-3 top-3 h-4 w-4 text-blue-400" />
+                            </div>
+                            <FormMessage className="text-sm font-medium text-red-500" />
+                          </FormItem>
+                        )}
+                      />
+                      {error && (
+                        <div className="p-3 bg-red-50 text-sm font-medium text-red-500 rounded-md">
+                          {error}
+                        </div>
+                      )}
+                      {success && (
+                        <div className="p-3 bg-green-50 text-sm font-medium text-green-600 rounded-md">
+                          {success}
+                        </div>
+                      )}
+                      <Button
+                        type="submit"
+                        disabled={loadingProfile || !formChanged}
+                        className="bg-blue-500 text-white hover:bg-blue-600 h-10 px-4 py-2 rounded-md"
+                      >
+                        {loadingProfile
+                          ? "Сохранение..."
+                          : "Сохранить изменения"}
+                      </Button>
+                    </form>
+                  </Form>
+                </CardContent>
+              </Card>
+            </TabsContent>
+            <TabsContent value="password" className="space-y-4">
+              <Card className="border border-gray-200 rounded-lg bg-white shadow-sm overflow-hidden">
+                <CardHeader className="p-4 sm:p-6 bg-gradient-to-r from-blue-50 to-white">
+                  <CardTitle className="text-xl sm:text-2xl font-semibold text-gray-900">
+                    Изменение пароля
+                  </CardTitle>
+                  <CardDescription className="text-sm text-gray-500">
+                    Обновите свой пароль для повышения безопасности
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="p-4 sm:p-6 pt-0">
+                  <Form {...passwordForm}>
+                    <form
+                      onSubmit={passwordForm.handleSubmit(onPasswordSubmit)}
+                      className="space-y-4 mt-4"
+                    >
+                      <FormField
+                        control={passwordForm.control}
+                        name="old_password"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-sm font-medium">
+                              Текущий пароль
+                            </FormLabel>
+                            <div className="relative">
+                              <FormControl>
+                                <Input
+                                  placeholder="******"
+                                  type={
+                                    showCurrentPassword ? "text" : "password"
+                                  }
+                                  {...field}
+                                  className="!pl-10 h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm"
+                                />
+                              </FormControl>
+                              <FaLock className="absolute left-3 top-3 h-4 w-4 text-blue-400" />
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                className="absolute right-0 top-0 h-10 w-10 rounded-md hover:bg-gray-100 p-0"
+                                onClick={() =>
+                                  setShowCurrentPassword(!showCurrentPassword)
+                                }
+                              >
+                                {showCurrentPassword ? (
+                                  <FaEyeSlash className="h-4 w-4 text-gray-500" />
+                                ) : (
+                                  <FaEye className="h-4 w-4 text-gray-500" />
+                                )}
+                              </Button>
+                            </div>
+                            <FormMessage className="text-sm font-medium text-red-500" />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={passwordForm.control}
+                        name="new_password"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-sm font-medium">
+                              Новый пароль
+                            </FormLabel>
+                            <div className="relative">
+                              <FormControl>
+                                <Input
+                                  placeholder="******"
+                                  type={showNewPassword ? "text" : "password"}
+                                  {...field}
+                                  className="!pl-10 h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm"
+                                />
+                              </FormControl>
+                              <FaLock className="absolute left-3 top-3 h-4 w-4 text-blue-400" />
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                className="absolute right-0 top-0 h-10 w-10 rounded-md hover:bg-gray-100 p-0"
+                                onClick={() =>
+                                  setShowNewPassword(!showNewPassword)
+                                }
+                              >
+                                {showNewPassword ? (
+                                  <FaEyeSlash className="h-4 w-4 text-gray-500" />
+                                ) : (
+                                  <FaEye className="h-4 w-4 text-gray-500" />
+                                )}
+                              </Button>
+                            </div>
+                            <FormMessage className="text-sm font-medium text-red-500" />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={passwordForm.control}
+                        name="new_password_confirmation"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-sm font-medium">
+                              Подтверждение пароля
+                            </FormLabel>
+                            <div className="relative">
+                              <FormControl>
+                                <Input
+                                  placeholder="******"
+                                  type={
+                                    showConfirmPassword ? "text" : "password"
+                                  }
+                                  {...field}
+                                  className="!pl-10 h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm"
+                                />
+                              </FormControl>
+                              <FaLock className="absolute left-3 top-3 h-4 w-4 text-blue-400" />
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                className="absolute right-0 top-0 h-10 w-10 rounded-md hover:bg-gray-100 p-0"
+                                onClick={() =>
+                                  setShowConfirmPassword(!showConfirmPassword)
+                                }
+                              >
+                                {showConfirmPassword ? (
+                                  <FaEyeSlash className="h-4 w-4 text-gray-500" />
+                                ) : (
+                                  <FaEye className="h-4 w-4 text-gray-500" />
+                                )}
+                              </Button>
+                            </div>
+                            <FormMessage className="text-sm font-medium text-red-500" />
+                          </FormItem>
+                        )}
+                      />
+                      {error && (
+                        <div className="p-3 bg-red-50 text-sm font-medium text-red-500 rounded-md">
+                          {error}
+                        </div>
+                      )}
+                      {success && (
+                        <div className="p-3 bg-green-50 text-sm font-medium text-green-600 rounded-md">
+                          {success}
+                        </div>
+                      )}
+                      <Button
+                        type="submit"
+                        disabled={loadingPassword}
+                        className="bg-blue-500 text-white hover:bg-blue-600 h-10 px-4 py-2 rounded-md"
+                      >
+                        {loadingPassword ? "Изменение..." : "Изменить пароль"}
+                      </Button>
+                    </form>
+                  </Form>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
         </div>
       </div>
     </div>

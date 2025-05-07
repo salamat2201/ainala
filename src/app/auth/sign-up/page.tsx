@@ -1,7 +1,6 @@
-// src/app/auth/sign-up/page.tsx
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -29,9 +28,25 @@ import {
 
 const formSchema = z
   .object({
-    name: z.string().min(2, "Имя должно содержать не менее 2 символов"),
-    email: z.string().email("Неверный формат email"),
-    password: z.string().min(6, "Пароль должен быть не менее 6 символов"),
+    name: z
+      .string()
+      .min(2, "Имя должно содержать не менее 2 символов")
+      .max(50, "Имя не должно превышать 50 символов")
+      .regex(/^[а-яА-Яa-zA-Z\s]+$/, "Имя должно содержать только буквы"),
+    email: z
+      .string()
+      .email("Неверный формат email")
+      .regex(
+        /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/,
+        "Введите действительный адрес электронной почты"
+      ),
+    password: z
+      .string()
+      .min(6, "Пароль должен быть не менее 6 символов")
+      .max(72, "Пароль не должен превышать 72 символа")
+      .regex(/[A-Z]/, "Пароль должен содержать хотя бы одну заглавную букву")
+      .regex(/[a-z]/, "Пароль должен содержать хотя бы одну строчную букву")
+      .regex(/[0-9]/, "Пароль должен содержать хотя бы одну цифру"),
     password_confirmation: z
       .string()
       .min(6, "Пароль должен быть не менее 6 символов"),
@@ -46,6 +61,7 @@ type FormData = z.infer<typeof formSchema>;
 export default function SignUpPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [formErrors, setFormErrors] = useState<string | null>(null);
   const { register, isLoading, error } = useAuth();
 
   const form = useForm<FormData>({
@@ -56,10 +72,28 @@ export default function SignUpPage() {
       password: "",
       password_confirmation: "",
     },
+    mode: "onChange",
   });
 
+  useEffect(() => {
+    if (error) {
+      setFormErrors(
+        typeof error === "string"
+          ? error
+          : "Ошибка при регистрации. Пожалуйста, попробуйте снова."
+      );
+    }
+  }, [error]);
+
   const onSubmit = async (data: FormData) => {
-    await register(data);
+    setFormErrors(null);
+    try {
+      await register(data);
+    } catch (err) {
+      setFormErrors(
+        "Не удалось зарегистрироваться. Пожалуйста, проверьте введенные данные."
+      );
+    }
   };
 
   return (
@@ -114,6 +148,8 @@ export default function SignUpPage() {
                         <FormControl>
                           <Input
                             placeholder="email@example.com"
+                            type="email"
+                            autoComplete="email"
                             {...field}
                             className="!pl-10 h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm"
                           />
@@ -137,6 +173,7 @@ export default function SignUpPage() {
                           <Input
                             placeholder="******"
                             type={showPassword ? "text" : "password"}
+                            autoComplete="new-password"
                             {...field}
                             className="!pl-10 h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm"
                           />
@@ -172,6 +209,7 @@ export default function SignUpPage() {
                           <Input
                             placeholder="******"
                             type={showConfirmPassword ? "text" : "password"}
+                            autoComplete="new-password"
                             {...field}
                             className="!pl-10 h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm"
                           />
@@ -196,17 +234,27 @@ export default function SignUpPage() {
                     </FormItem>
                   )}
                 />
-                {error && (
+                {(formErrors || error) && (
                   <div className="text-sm font-medium text-red-500 p-2 bg-red-50 rounded">
-                    {typeof error === "string"
-                      ? error
-                      : "Ошибка при регистрации"}
+                    {formErrors ||
+                      (typeof error === "string"
+                        ? error
+                        : "Ошибка при регистрации")}
                   </div>
                 )}
+                <div className="text-xs text-gray-500 space-y-1 mt-2">
+                  <p>Пароль должен содержать:</p>
+                  <ul className="list-disc pl-5">
+                    <li>Не менее 6 символов</li>
+                    <li>Хотя бы одну заглавную букву</li>
+                    <li>Хотя бы одну строчную букву</li>
+                    <li>Хотя бы одну цифру</li>
+                  </ul>
+                </div>
                 <Button
                   type="submit"
                   className="w-full bg-blue-500 text-white hover:bg-blue-600 h-10 px-4 py-2 rounded-md"
-                  disabled={isLoading}
+                  disabled={isLoading || !form.formState.isValid}
                 >
                   {isLoading ? "Регистрация..." : "Зарегистрироваться"}
                 </Button>

@@ -1,6 +1,6 @@
 // src/features/auth/authSlice.ts
 import { createSlice, createAsyncThunk, PayloadAction } from "@reduxjs/toolkit";
-import { AuthState, UpdateUserRequest } from "./types";
+import { AuthState, UpdateUserRequest, ChangePasswordRequest } from "./types";
 import * as authService from "./authService";
 import { User, UserRole } from "@/types";
 
@@ -163,6 +163,28 @@ export const updateProfile = createAsyncThunk(
   }
 );
 
+// Change password
+export const changePassword = createAsyncThunk(
+  "auth/changePassword",
+  async (passwordData: ChangePasswordRequest, { rejectWithValue }) => {
+    try {
+      return await authService.changeUserPassword(passwordData);
+    } catch (error: unknown) {
+      if (
+        error &&
+        typeof error === "object" &&
+        "response" in error &&
+        error.response &&
+        typeof error.response === "object" &&
+        "data" in error.response
+      ) {
+        return rejectWithValue(error.response.data);
+      }
+      return rejectWithValue({ message: "Failed to change password" });
+    }
+  }
+);
+
 // Delete user photo
 export const deletePhoto = createAsyncThunk(
   "auth/deletePhoto",
@@ -319,6 +341,19 @@ const authSlice = createSlice({
       }
     });
     builder.addCase(updateProfile.rejected, (state, action) => {
+      state.isLoading = false;
+      state.error = action.payload as string;
+    });
+
+    // Change password
+    builder.addCase(changePassword.pending, (state) => {
+      state.isLoading = true;
+      state.error = null;
+    });
+    builder.addCase(changePassword.fulfilled, (state) => {
+      state.isLoading = false;
+    });
+    builder.addCase(changePassword.rejected, (state, action) => {
       state.isLoading = false;
       state.error = action.payload as string;
     });
