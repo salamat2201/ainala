@@ -55,7 +55,7 @@ export default function IssuePage({
   const { currentIssue, isLoadingIssue, error } = useAppSelector(
     (state) => state.issues
   );
-  const { isAuthenticated, user } = useAppSelector((state) => state.auth);
+  const { isAuthenticated } = useAppSelector((state) => state.auth);
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
   const marker = useRef<mapboxgl.Marker | null>(null);

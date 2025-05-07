@@ -89,7 +89,7 @@ export default function SignUpPage() {
     setFormErrors(null);
     try {
       await register(data);
-    } catch (err) {
+    } catch {
       setFormErrors(
         "Не удалось зарегистрироваться. Пожалуйста, проверьте введенные данные."
       );

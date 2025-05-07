@@ -1,4 +1,3 @@
-// src/app/account/issues/page.tsx
 "use client";
 
 import { useState, useEffect, useRef } from "react";
@@ -169,6 +168,7 @@ export default function IssuesPage() {
   const mapContainer = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
   const marker = useRef<mapboxgl.Marker | null>(null);
+  const tabsContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     dispatch(fetchUserIssues());
@@ -738,7 +738,7 @@ export default function IssuesPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div>
           <div className="mb-6">
-            <div className="flex items-center space-x-3 mb-3">
+            <div className="flex flex-wrap items-center gap-3 mb-3">
               <h3 className="text-xl font-bold text-gray-800">
                 {problem.title}
               </h3>
@@ -1204,271 +1204,293 @@ export default function IssuesPage() {
           </Popover>
         </div>
 
-        <Tabs
-          defaultValue={defaultStatus}
-          className="w-full space-y-6"
-          onValueChange={setActiveStatus}
-        >
-          <TabsList className="grid w-full grid-cols-5 h-10 items-center justify-center rounded-md bg-gray-100 p-1 text-gray-500">
-            {statuses.map((status) => (
-              <TabsTrigger
-                key={status.value}
-                value={status.value}
-                className="inline-flex items-center justify-center whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-sm"
+        <div ref={tabsContainerRef} className="w-full overflow-y-auto">
+          <Tabs
+            defaultValue={defaultStatus}
+            className="w-full space-y-6"
+            onValueChange={setActiveStatus}
+          >
+            <TabsList className="flex items-center justify-center rounded-md bg-gray-100 p-1 text-gray-500 overflow-x-auto max-w-full">
+              {statuses.map((status) => (
+                <TabsTrigger
+                  key={status.value}
+                  value={status.value}
+                  className="flex items-center justify-center rounded-sm px-3 py-2 text-sm font-medium whitespace-nowrap data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-sm"
+                >
+                  {status.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+
+            {statuses.map((statusItem) => (
+              <TabsContent
+                key={statusItem.value}
+                value={statusItem.value}
+                className="space-y-4"
               >
-                {status.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-
-          {statuses.map((statusItem) => (
-            <TabsContent
-              key={statusItem.value}
-              value={statusItem.value}
-              className="space-y-4"
-            >
-              {paginatedIssues(statusItem.value).length > 0 ? (
-                <>
-                  {paginatedIssues(statusItem.value).map((issue: IssueItem) => (
-                    <Card
-                      key={issue.id}
-                      className="border border-gray-200 rounded-lg bg-white shadow-sm hover:shadow-md transition-shadow"
-                    >
-                      <CardHeader className="p-4 bg-gradient-to-r from-blue-50 to-white">
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <CardTitle className="text-xl font-bold text-gray-900">
-                              {issue.title}
-                            </CardTitle>
-                            <div className="flex flex-wrap gap-2 mt-2">
-                              <Badge
-                                variant="outline"
-                                className="border rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                              >
-                                {getCategoryName(issue.category)}
-                              </Badge>
-                              <Badge
-                                className={`${getStatusBadgeClass(
-                                  issue.status
-                                )} rounded-full px-2.5 py-0.5 text-xs font-semibold`}
-                              >
-                                {getStatusName(issue.status)}
-                              </Badge>
-                              {issue.importance && (
-                                <Badge
-                                  className={getImportanceBadgeClass(
-                                    issue.importance
+                {paginatedIssues(statusItem.value).length > 0 ? (
+                  <>
+                    {paginatedIssues(statusItem.value).map(
+                      (issue: IssueItem) => (
+                        <Card
+                          key={issue.id}
+                          className="border border-gray-200 rounded-lg bg-white shadow-sm hover:shadow-md transition-shadow"
+                        >
+                          <CardHeader className="p-4 bg-gradient-to-r from-blue-50 to-white">
+                            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+                              <div className="w-full sm:w-3/4">
+                                <CardTitle className="text-base sm:text-lg font-bold text-gray-900 line-clamp-2">
+                                  {issue.title}
+                                </CardTitle>
+                                <div className="flex flex-wrap gap-2 mt-2">
+                                  <Badge
+                                    variant="outline"
+                                    className="border rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                                  >
+                                    {getCategoryName(issue.category)}
+                                  </Badge>
+                                  <Badge
+                                    className={`${getStatusBadgeClass(
+                                      issue.status
+                                    )} rounded-full px-2.5 py-0.5 text-xs font-semibold`}
+                                  >
+                                    {getStatusName(issue.status)}
+                                  </Badge>
+                                  {issue.importance && (
+                                    <Badge
+                                      className={getImportanceBadgeClass(
+                                        issue.importance
+                                      )}
+                                    >
+                                      {issue.importance === "high"
+                                        ? "Высокий приоритет"
+                                        : issue.importance === "medium"
+                                        ? "Средний приоритет"
+                                        : "Низкий приоритет"}
+                                    </Badge>
                                   )}
-                                >
-                                  {issue.importance === "high"
-                                    ? "Высокий приоритет"
-                                    : issue.importance === "medium"
-                                    ? "Средний приоритет"
-                                    : "Низкий приоритет"}
-                                </Badge>
-                              )}
-                              {issue.city && (
-                                <Badge className="bg-purple-100 text-purple-800 hover:bg-purple-100 rounded-full px-2.5 py-0.5 text-xs font-semibold">
-                                  <FaMapMarkerAlt className="mr-1 h-3 w-3 inline" />
-                                  {issue.city}
-                                  {issue.district && `, ${issue.district}`}
-                                </Badge>
-                              )}
-                            </div>
-                          </div>
-                          <div className="flex gap-2">
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-10 w-10 rounded-md hover:bg-blue-50 hover:text-blue-600"
-                              onClick={() => handleViewIssueDetails(issue.id)}
-                            >
-                              <FaEye className="h-4 w-4" />
-                            </Button>
-                            {!isAdmin &&
-                              !isModerator &&
-                              issue.status === "to do" && (
-                                <Link
-                                  href={`/account/add-issue?id=${issue.id}`}
-                                >
-                                  <Button
-                                    size="icon"
-                                    variant="ghost"
-                                    className="h-10 w-10 rounded-md hover:bg-blue-50 hover:text-blue-600"
-                                  >
-                                    <FaEdit className="h-4 w-4" />
-                                  </Button>
-                                </Link>
-                              )}
-                            {!isAdmin && !isModerator && (
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                className="text-red-500 h-10 w-10 rounded-md hover:bg-red-50"
-                                onClick={() => {
-                                  setIssueToDelete(issue);
-                                  setDeleteModalOpen(true);
-                                }}
-                              >
-                                <FaTrash className="h-4 w-4" />
-                              </Button>
-                            )}
-                          </div>
-                        </div>
-                      </CardHeader>
-                      <CardContent className="p-4">
-                        <CardDescription className="mb-4 text-sm text-gray-500">
-                          {issue.description.substring(0, 150)}
-                          {issue.description.length > 150 && "..."}
-                        </CardDescription>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                          <div>
-                            <p className="text-gray-500">Создано:</p>
-                            <p className="font-medium">
-                              {formatDate(issue.createdAt)}
-                            </p>
-                          </div>
-                          {issue.deadline && (
-                            <div>
-                              <p className="text-gray-500">Дедлайн:</p>
-                              <p className="font-medium">
-                                {formatDate(issue.deadline)}
-                              </p>
-                            </div>
-                          )}
-                          {issue.assignedTo && (
-                            <div>
-                              <p className="text-gray-500">Ответственный:</p>
-                              <p className="font-medium">{issue.assignedTo}</p>
-                            </div>
-                          )}
-                          {(isAdmin || isModerator) && (
-                            <div>
-                              <p className="text-gray-500">Автор:</p>
-                              <p className="font-medium">{issue.userName}</p>
-                            </div>
-                          )}
-                          {issue.adminComment && (
-                            <div className="md:col-span-2 mt-2 p-3 bg-gray-50 rounded-md">
-                              <p className="text-gray-500 font-medium">
-                                Комментарий администратора:
-                              </p>
-                              <p>{issue.adminComment}</p>
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="flex justify-between mt-4">
-                          <div className="flex items-center gap-4">
-                            <div className="flex items-center gap-1 text-gray-500">
-                              <FaThumbsUp className="h-4 w-4" />
-                              <span>{issue.likes || 0}</span>
-                            </div>
-                            <div className="flex items-center gap-1 text-gray-500">
-                              <FaComments className="h-4 w-4" />
-                              <span>{issue.comments || 0}</span>
-                            </div>
-                          </div>
-
-                          {isAdmin && (
-                            <div className="flex gap-2">
-                              {issue.status === "to do" && (
-                                <>
-                                  <Button
-                                    size="sm"
-                                    className="bg-green-600 hover:bg-green-700 text-white h-9 rounded-md px-3"
-                                    onClick={() => handleAcceptIssue(issue)}
-                                  >
-                                    Назначить исполнителя
-                                  </Button>
-                                  <Button
-                                    size="sm"
-                                    className="bg-red-500 text-white hover:bg-red-600 h-9 rounded-md px-3"
-                                    onClick={() => handleRejectIssue(issue)}
-                                  >
-                                    Отклонить
-                                  </Button>
-                                </>
-                              )}
-
-                              {issue.status === "review" && (
-                                <>
-                                  <Button
-                                    size="sm"
-                                    className="bg-green-600 hover:bg-green-700 text-white h-9 rounded-md px-3"
-                                    onClick={() =>
-                                      handleAdminCompleteIssue(issue)
-                                    }
-                                  >
-                                    Подтвердить выполнение
-                                  </Button>
-                                  <Button
-                                    size="sm"
-                                    className="bg-red-500 text-white hover:bg-red-600 h-9 rounded-md px-3"
-                                    onClick={() => handleRejectIssue(issue)}
-                                  >
-                                    Вернуть на доработку
-                                  </Button>
-                                </>
-                              )}
-                            </div>
-                          )}
-
-                          {isModerator && (
-                            <div className="flex gap-2">
-                              {issue.status === "progress" && (
+                                  {issue.city && (
+                                    <Badge className="bg-purple-100 text-purple-800 hover:bg-purple-100 rounded-full px-2.5 py-0.5 text-xs font-semibold">
+                                      <FaMapMarkerAlt className="mr-1 h-3 w-3 inline" />
+                                      {issue.city}
+                                      {issue.district && `, ${issue.district}`}
+                                    </Badge>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="flex sm:flex-col md:flex-row gap-2 mt-2 sm:mt-0">
                                 <Button
                                   size="sm"
-                                  className="bg-blue-600 hover:bg-blue-700 text-white h-9 rounded-md px-3"
-                                  onClick={() => handleCompleteIssue(issue)}
+                                  variant="ghost"
+                                  className="h-8 sm:h-9 rounded-md hover:bg-blue-50 hover:text-blue-600"
+                                  onClick={() =>
+                                    handleViewIssueDetails(issue.id)
+                                  }
                                 >
-                                  Отметить как выполненное
+                                  <FaEye className="h-4 w-4 mr-1" />
+                                  <span className="hidden sm:inline">
+                                    Просмотр
+                                  </span>
                                 </Button>
+                                {!isAdmin &&
+                                  !isModerator &&
+                                  issue.status === "to do" && (
+                                    <Link
+                                      href={`/account/add-issue?id=${issue.id}`}
+                                    >
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        className="h-8 sm:h-9 rounded-md hover:bg-blue-50 hover:text-blue-600"
+                                      >
+                                        <FaEdit className="h-4 w-4 mr-1" />
+                                        <span className="hidden sm:inline">
+                                          Редактировать
+                                        </span>
+                                      </Button>
+                                    </Link>
+                                  )}
+                                {!isAdmin && !isModerator && (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    className="text-red-500 h-8 sm:h-9 rounded-md hover:bg-red-50"
+                                    onClick={() => {
+                                      setIssueToDelete(issue);
+                                      setDeleteModalOpen(true);
+                                    }}
+                                  >
+                                    <FaTrash className="h-4 w-4 mr-1" />
+                                    <span className="hidden sm:inline">
+                                      Удалить
+                                    </span>
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                          </CardHeader>
+                          <CardContent className="p-4">
+                            <CardDescription className="mb-4 text-sm text-gray-500 line-clamp-2">
+                              {issue.description.substring(0, 150)}
+                              {issue.description.length > 150 && "..."}
+                            </CardDescription>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+                              <div>
+                                <p className="text-gray-500">Создано:</p>
+                                <p className="font-medium">
+                                  {formatDate(issue.createdAt)}
+                                </p>
+                              </div>
+                              {issue.deadline && (
+                                <div>
+                                  <p className="text-gray-500">Дедлайн:</p>
+                                  <p className="font-medium">
+                                    {formatDate(issue.deadline)}
+                                  </p>
+                                </div>
+                              )}
+                              {issue.assignedTo && (
+                                <div>
+                                  <p className="text-gray-500">
+                                    Ответственный:
+                                  </p>
+                                  <p className="font-medium">
+                                    {issue.assignedTo}
+                                  </p>
+                                </div>
+                              )}
+                              {(isAdmin || isModerator) && (
+                                <div>
+                                  <p className="text-gray-500">Автор:</p>
+                                  <p className="font-medium">
+                                    {issue.userName}
+                                  </p>
+                                </div>
                               )}
                             </div>
-                          )}
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
 
-                  <Pagination
-                    totalPages={getTotalPages(statusItem.value)}
-                    currentPage={currentPage}
-                    onPageChange={handlePageChange}
-                  />
-                </>
-              ) : (
-                <div className="flex flex-col items-center justify-center py-12 text-center bg-white rounded-lg shadow-sm border border-gray-200">
-                  <div className="text-6xl mb-4">🔍</div>
-                  <h3 className="text-xl font-semibold mb-1 text-gray-900">
-                    Проблемы не найдены
-                  </h3>
-                  <p className="text-gray-500 mb-6">
-                    {searchQuery || dateFilter
-                      ? `Не найдено проблем по заданным параметрам`
-                      : `В разделе "${getStatusName(
-                          statusItem.value
-                        )}" пока нет проблем`}
-                  </p>
-                  {!isAdmin && !isModerator && (
-                    <Link href="/account/add-issue">
-                      <Button className="bg-blue-500 hover:bg-blue-600 text-white">
-                        <FaPlusCircle className="mr-2" />
-                        Добавить проблему
-                      </Button>
-                    </Link>
-                  )}
-                </div>
-              )}
-            </TabsContent>
-          ))}
-        </Tabs>
+                            {issue.adminComment && (
+                              <div className="mt-4 p-3 bg-gray-50 rounded-md">
+                                <p className="text-gray-500 font-medium">
+                                  Комментарий администратора:
+                                </p>
+                                <p className="text-sm">{issue.adminComment}</p>
+                              </div>
+                            )}
+
+                            <div className="flex flex-col sm:flex-row justify-between mt-4 gap-3">
+                              <div className="flex items-center gap-4">
+                                <div className="flex items-center gap-1 text-gray-500">
+                                  <FaThumbsUp className="h-4 w-4" />
+                                  <span>{issue.likes || 0}</span>
+                                </div>
+                                <div className="flex items-center gap-1 text-gray-500">
+                                  <FaComments className="h-4 w-4" />
+                                  <span>{issue.comments || 0}</span>
+                                </div>
+                              </div>
+
+                              {isAdmin && (
+                                <div className="flex flex-wrap gap-2">
+                                  {issue.status === "to do" && (
+                                    <>
+                                      <Button
+                                        size="sm"
+                                        className="bg-green-600 hover:bg-green-700 text-white h-9 rounded-md px-3"
+                                        onClick={() => handleAcceptIssue(issue)}
+                                      >
+                                        Назначить исполнителя
+                                      </Button>
+                                      <Button
+                                        size="sm"
+                                        className="bg-red-500 text-white hover:bg-red-600 h-9 rounded-md px-3"
+                                        onClick={() => handleRejectIssue(issue)}
+                                      >
+                                        Отклонить
+                                      </Button>
+                                    </>
+                                  )}
+
+                                  {issue.status === "review" && (
+                                    <>
+                                      <Button
+                                        size="sm"
+                                        className="bg-green-600 hover:bg-green-700 text-white h-9 rounded-md px-3"
+                                        onClick={() =>
+                                          handleAdminCompleteIssue(issue)
+                                        }
+                                      >
+                                        Подтвердить выполнение
+                                      </Button>
+                                      <Button
+                                        size="sm"
+                                        className="bg-red-500 text-white hover:bg-red-600 h-9 rounded-md px-3"
+                                        onClick={() => handleRejectIssue(issue)}
+                                      >
+                                        Вернуть на доработку
+                                      </Button>
+                                    </>
+                                  )}
+                                </div>
+                              )}
+
+                              {isModerator && (
+                                <div className="flex gap-2">
+                                  {issue.status === "progress" && (
+                                    <Button
+                                      size="sm"
+                                      className="bg-blue-600 hover:bg-blue-700 text-white h-9 rounded-md px-3"
+                                      onClick={() => handleCompleteIssue(issue)}
+                                    >
+                                      Отметить как выполненное
+                                    </Button>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      )
+                    )}
+
+                    <Pagination
+                      totalPages={getTotalPages(statusItem.value)}
+                      currentPage={currentPage}
+                      onPageChange={handlePageChange}
+                    />
+                  </>
+                ) : (
+                  <div className="flex flex-col items-center justify-center py-12 text-center bg-white rounded-lg shadow-sm border border-gray-200">
+                    <div className="text-6xl mb-4">🔍</div>
+                    <h3 className="text-xl font-semibold mb-1 text-gray-900">
+                      Проблемы не найдены
+                    </h3>
+                    <p className="text-gray-500 mb-6">
+                      {searchQuery || dateFilter
+                        ? `Не найдено проблем по заданным параметрам`
+                        : `В разделе "${getStatusName(
+                            statusItem.value
+                          )}" пока нет проблем`}
+                    </p>
+                    {!isAdmin && !isModerator && (
+                      <Link href="/account/add-issue">
+                        <Button className="bg-blue-500 hover:bg-blue-600 text-white">
+                          <FaPlusCircle className="mr-2" />
+                          Добавить проблему
+                        </Button>
+                      </Link>
+                    )}
+                  </div>
+                )}
+              </TabsContent>
+            ))}
+          </Tabs>
+        </div>
       </div>
 
       {/* Accept Issue Modal */}
       <Dialog open={isAcceptModalOpen} onOpenChange={setIsAcceptModalOpen}>
-        <DialogContent className="sm:max-w-md md:max-w-lg p-0 rounded-lg overflow-hidden shadow-lg">
+        <DialogContent className="sm:max-w-md md:max-w-lg p-0 rounded-lg overflow-hidden shadow-lg max-h-[90vh] overflow-y-auto w-[95vw]">
           <DialogHeader className="p-6 bg-gradient-to-r from-blue-50 to-white">
             <DialogTitle className="text-xl font-bold text-gray-900">
               Назначение исполнителя
@@ -1476,7 +1498,7 @@ export default function IssuesPage() {
           </DialogHeader>
 
           <div className="p-6 space-y-6">
-            <div className="flex items-center gap-4">
+            <div className="flex flex-col md:flex-row md:items-center gap-4">
               <div className="w-8 h-8 flex-shrink-0 flex items-center justify-center text-blue-500">
                 <FaUser className="h-5 w-5" />
               </div>
@@ -1515,7 +1537,7 @@ export default function IssuesPage() {
 
       {/* Complete Issue Modal (for moderator) */}
       <Dialog open={isCompleteModalOpen} onOpenChange={setIsCompleteModalOpen}>
-        <DialogContent className="sm:max-w-md lg:max-w-lg p-0 rounded-lg overflow-hidden shadow-lg">
+        <DialogContent className="sm:max-w-md lg:max-w-lg p-0 rounded-lg overflow-hidden shadow-lg max-h-[90vh] overflow-y-auto w-[95vw]">
           <DialogHeader className="p-6 bg-gradient-to-r from-blue-50 to-white">
             <DialogTitle className="text-xl font-bold text-gray-900">
               Отметить как выполненное
@@ -1594,7 +1616,7 @@ export default function IssuesPage() {
             </div>
           </div>
 
-          <DialogFooter className="p-6 bg-gray-50 border-t flex justify-between">
+          <DialogFooter className="p-6 bg-gray-50 border-t flex flex-col sm:flex-row justify-between gap-2">
             <Button
               variant="outline"
               onClick={() => setIsCompleteModalOpen(false)}
@@ -1618,7 +1640,7 @@ export default function IssuesPage() {
         open={completeAdminModalOpen}
         onOpenChange={setCompleteAdminModalOpen}
       >
-        <DialogContent className="sm:max-w-md lg:max-w-lg p-0 rounded-lg overflow-hidden shadow-lg">
+        <DialogContent className="sm:max-w-md lg:max-w-lg p-0 rounded-lg overflow-hidden shadow-lg max-h-[90vh] overflow-y-auto w-[95vw]">
           <DialogHeader className="p-6 bg-gradient-to-r from-green-50 to-white">
             <DialogTitle className="text-xl font-bold text-gray-900">
               Подтверждение выполнения
@@ -1649,7 +1671,7 @@ export default function IssuesPage() {
             </div>
           </div>
 
-          <DialogFooter className="p-6 bg-gray-50 border-t flex justify-between">
+          <DialogFooter className="p-6 bg-gray-50 border-t flex flex-col sm:flex-row justify-between gap-2">
             <Button
               variant="outline"
               onClick={() => setCompleteAdminModalOpen(false)}
@@ -1669,16 +1691,18 @@ export default function IssuesPage() {
 
       {/* View Issue Details Modal */}
       <Dialog open={viewModalOpen} onOpenChange={setViewModalOpen}>
-        <DialogContent className="sm:max-w-4xl p-0 rounded-lg overflow-hidden shadow-lg">
+        <DialogContent className="sm:max-w-4xl p-0 rounded-lg overflow-hidden shadow-lg max-h-[90vh] overflow-y-auto w-[95vw]">
           <DialogHeader className="p-6 bg-gradient-to-r from-blue-50 to-white">
-            <DialogTitle className="text-xl font-bold text-gray-900 flex items-center">
-              {currentIssue
-                ? "problem" in currentIssue
-                  ? currentIssue.problem.title
-                  : "data" in currentIssue
-                  ? currentIssue.data.title
-                  : currentIssue.title || "Детали проблемы"
-                : "Детали проблемы"}
+            <DialogTitle className="text-xl font-bold text-gray-900 flex flex-wrap items-center gap-2">
+              <span className="break-words">
+                {currentIssue
+                  ? "problem" in currentIssue
+                    ? currentIssue.problem.title
+                    : "data" in currentIssue
+                    ? currentIssue.data.title
+                    : currentIssue.title || "Детали проблемы"
+                  : "Детали проблемы"}
+              </span>
               {currentIssue && (
                 <Badge
                   className={`${getStatusBadgeClass(
@@ -1713,7 +1737,7 @@ export default function IssuesPage() {
                       : currentIssue.status === "declined"
                       ? "reject"
                       : "to do"
-                  )} ml-3 py-1`}
+                  )} ml-3 py-1 inline-flex`}
                 >
                   {currentIssue.problem?.status === "pending"
                     ? "К выполнению"
@@ -1751,7 +1775,7 @@ export default function IssuesPage() {
             </DialogTitle>
           </DialogHeader>
 
-          <div className="p-6 overflow-y-auto max-h-[80vh]">
+          <div className="p-6 overflow-y-auto">
             {isLoadingIssue
               ? renderIssueDetailSkeleton()
               : renderIssueDetailContent()}
@@ -1770,7 +1794,7 @@ export default function IssuesPage() {
 
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent className="max-w-[95vw] w-full sm:max-w-md">
           <AlertDialogHeader>
             <AlertDialogTitle>Вы уверены, что хотите удалить?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -1778,7 +1802,7 @@ export default function IssuesPage() {
               {issueToDelete?.title}&quot; будет навсегда удалена из системы.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
+          <AlertDialogFooter className="flex-col sm:flex-row gap-2">
             <AlertDialogCancel>Отмена</AlertDialogCancel>
             <AlertDialogAction
               className="bg-red-500 text-white hover:bg-red-600"
@@ -1793,7 +1817,7 @@ export default function IssuesPage() {
 
       {/* Reject Issue Dialog */}
       <AlertDialog open={rejectModalOpen} onOpenChange={setRejectModalOpen}>
-        <AlertDialogContent>
+        <AlertDialogContent className="max-w-[95vw] w-full sm:max-w-md">
           <AlertDialogHeader>
             <AlertDialogTitle>Отклонить проблему?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -1811,7 +1835,7 @@ export default function IssuesPage() {
               onChange={(e) => setRejectReason(e.target.value)}
             />
           </div>
-          <AlertDialogFooter>
+          <AlertDialogFooter className="flex-col sm:flex-row gap-2">
             <AlertDialogCancel>Отмена</AlertDialogCancel>
             <AlertDialogAction
               className="bg-red-500 text-white hover:bg-red-600"
