@@ -1,3 +1,4 @@
+// src/app/account/issues/page.tsx
 "use client";
 
 import { useState, useEffect, useRef } from "react";
@@ -71,8 +72,8 @@ import {
 } from "@/components/ui/popover";
 import { format } from "date-fns";
 import { ru } from "date-fns/locale";
+import * as issuesService from "@/features/issues/issuesService";
 import {
-  fetchUserIssues,
   deleteIssue,
   fetchProblemResources,
   getIssueById,
@@ -123,7 +124,6 @@ export default function IssuesPage() {
   const dispatch = useAppDispatch();
   const { user } = useAppSelector((state) => state.auth);
   const {
-    userIssues,
     isLoadingIssues,
     isSubmitting,
     successMessage,
@@ -140,6 +140,8 @@ export default function IssuesPage() {
   const [isAcceptModalOpen, setIsAcceptModalOpen] = useState(false);
   const [isCompleteModalOpen, setIsCompleteModalOpen] = useState(false);
   const [selectedIssue, setSelectedIssue] = useState<IssueItem | null>(null);
+  const [loadedIssues, setLoadedIssues] = useState<UserIssue[]>([]);
+  const [isLoadingData, setIsLoadingData] = useState(true);
 
   const [viewModalOpen, setViewModalOpen] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -170,8 +172,25 @@ export default function IssuesPage() {
   const marker = useRef<mapboxgl.Marker | null>(null);
   const tabsContainerRef = useRef<HTMLDivElement>(null);
 
+  const fetchIssuesDirectly = async () => {
+    setIsLoadingData(true);
+    try {
+      const isUserAdmin = user?.role === "admin";
+      const isUserModerator = user?.role === "moderator";
+      const response = await issuesService.getUserIssues(
+        isUserAdmin,
+        isUserModerator
+      );
+      setLoadedIssues(response.data || []);
+    } catch (error) {
+      console.error("Error fetching issues:", error);
+    } finally {
+      setIsLoadingData(false);
+    }
+  };
+
   useEffect(() => {
-    dispatch(fetchUserIssues());
+    fetchIssuesDirectly();
     if (!resources && !isLoadingResources) {
       dispatch(fetchProblemResources());
     }
@@ -179,9 +198,9 @@ export default function IssuesPage() {
 
   useEffect(() => {
     if (successMessage && isSubmitting === false) {
-      dispatch(fetchUserIssues());
+      fetchIssuesDirectly();
     }
-  }, [successMessage, isSubmitting, dispatch]);
+  }, [successMessage, isSubmitting]);
 
   useEffect(() => {
     if (viewModalOpen && currentIssue && mapContainer.current) {
@@ -273,70 +292,67 @@ export default function IssuesPage() {
   const statuses = getStatusesForRole();
   const defaultStatus = isModerator ? "progress" : statuses[0].value;
   const [activeStatus, setActiveStatus] = useState(defaultStatus);
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 5;
 
   useEffect(() => {
     setCurrentPage(1);
   }, [activeStatus, searchQuery, dateFilter]);
 
   const filteredIssues = (status: string) => {
-    if (userIssues && userIssues.data && userIssues.data.length > 0) {
-      const statusMap: Record<string, string> = {
-        pending: "to do",
-        in_progress: "progress",
-        in_review: "review",
-        done: "done",
-        declined: "reject",
-      };
+    if (!loadedIssues.length) return [];
 
-      let result = userIssues.data.map((issue: UserIssue) => ({
-        id: issue.problem_id.toString(),
-        title: issue.title,
-        description: issue.description,
-        status: statusMap[issue.status] || issue.status,
-        category: issue.category?.id?.toString() || "",
-        createdAt: issue.created_at,
-        userName: `${issue?.user?.name} ${issue?.user?.surname || ""}`.trim(),
-        userId: issue.user_id.toString(),
-        photo: issue.photos && issue.photos.length > 0 ? issue.photos[0] : "",
-        city: issue.location?.city?.name || "",
-        district: issue.location?.district?.name || "",
-        likes: issue.likes?.count || 0,
-        comments: issue.comments_count || 0,
-        importance: issue.importance || "medium",
-        assignedTo: issue.responsible,
-        deadline: issue.deadline,
-        adminComment: issue.admin_comment,
-      }));
+    const statusMap: Record<string, string> = {
+      pending: "to do",
+      in_progress: "progress",
+      in_review: "review",
+      done: "done",
+      declined: "reject",
+    };
 
-      result = result.filter((issue: IssueItem) => issue.status === status);
+    let result = loadedIssues.map((issue: UserIssue) => ({
+      id: issue.problem_id.toString(),
+      title: issue.title,
+      description: issue.description,
+      status: statusMap[issue.status] || issue.status,
+      category: issue.category?.id?.toString() || "",
+      createdAt: issue.created_at,
+      userName: `${issue?.user?.name} ${issue?.user?.surname || ""}`.trim(),
+      userId: issue.user_id.toString(),
+      photo: issue.photos && issue.photos.length > 0 ? issue.photos[0] : "",
+      city: issue.location?.city?.name || "",
+      district: issue.location?.district?.name || "",
+      likes: issue.likes?.count || 0,
+      comments: issue.comments_count || 0,
+      importance: issue.importance || "medium",
+      assignedTo: issue.responsible,
+      deadline: issue.deadline,
+      adminComment: issue.admin_comment,
+    }));
 
-      if (searchQuery) {
-        result = result.filter(
-          (issue: IssueItem) =>
-            issue.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            issue.description.toLowerCase().includes(searchQuery.toLowerCase())
-        );
-      }
+    result = result.filter((issue: IssueItem) => issue.status === status);
 
-      if (dateFilter) {
-        result = result.filter((issue: IssueItem) => {
-          const issueDate = new Date(issue.createdAt);
-          return (
-            issueDate.getDate() === dateFilter.getDate() &&
-            issueDate.getMonth() === dateFilter.getMonth() &&
-            issueDate.getFullYear() === dateFilter.getFullYear()
-          );
-        });
-      }
-
-      return result;
+    if (searchQuery) {
+      result = result.filter(
+        (issue: IssueItem) =>
+          issue.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          issue.description.toLowerCase().includes(searchQuery.toLowerCase())
+      );
     }
 
-    return [];
-  };
+    if (dateFilter) {
+      result = result.filter((issue: IssueItem) => {
+        const issueDate = new Date(issue.createdAt);
+        return (
+          issueDate.getDate() === dateFilter.getDate() &&
+          issueDate.getMonth() === dateFilter.getMonth() &&
+          issueDate.getFullYear() === dateFilter.getFullYear()
+        );
+      });
+    }
 
-  const itemsPerPage = 5;
-  const [currentPage, setCurrentPage] = useState(1);
+    return result;
+  };
 
   const paginatedIssues = (status: string) => {
     const filtered = filteredIssues(status);
@@ -403,6 +419,7 @@ export default function IssuesPage() {
         })
       ).unwrap();
 
+      await fetchIssuesDirectly();
       setIsAcceptModalOpen(false);
     } catch (error) {
       console.error("Error assigning moderator:", error);
@@ -427,6 +444,7 @@ export default function IssuesPage() {
         })
       ).unwrap();
 
+      await fetchIssuesDirectly();
       setIsCompleteModalOpen(false);
     } catch (error) {
       console.error("Error completing issue:", error);
@@ -444,6 +462,7 @@ export default function IssuesPage() {
         })
       ).unwrap();
 
+      await fetchIssuesDirectly();
       setCompleteAdminModalOpen(false);
     } catch (error) {
       console.error("Error completing issue:", error);
@@ -461,15 +480,17 @@ export default function IssuesPage() {
         })
       ).unwrap();
 
+      await fetchIssuesDirectly();
       setRejectModalOpen(false);
     } catch (error) {
       console.error("Error rejecting issue:", error);
     }
   };
 
-  const handleDeleteIssue = () => {
+  const handleDeleteIssue = async () => {
     if (issueToDelete) {
-      dispatch(deleteIssue(issueToDelete.id));
+      await dispatch(deleteIssue(issueToDelete.id)).unwrap();
+      await fetchIssuesDirectly();
       setDeleteModalOpen(false);
     }
   };
@@ -513,9 +534,9 @@ export default function IssuesPage() {
   };
 
   const hasIssueOnDate = (day: Date) => {
-    if (!userIssues || !userIssues.data) return false;
+    if (!loadedIssues || !loadedIssues.length) return false;
 
-    return userIssues.data.some((issue: UserIssue) => {
+    return loadedIssues.some((issue: UserIssue) => {
       const issueDate = new Date(issue.created_at);
       return (
         day.getDate() === issueDate.getDate() &&
@@ -921,62 +942,87 @@ export default function IssuesPage() {
             </div>
           )}
 
-          <h3 className="text-lg font-semibold mb-3 flex items-center">
-            <FaFileUpload className="text-blue-500 mr-2" size={16} />
-            Фотографии проблемы
-          </h3>
-          {problem.photos && problem.photos.length > 0 ? (
-            <div className="grid grid-cols-1 gap-4">
-              {problem.photos.map((photo, index) => (
-                <div
-                  key={index}
-                  className="relative aspect-video rounded-lg overflow-hidden border border-gray-200 shadow-sm"
-                >
-                  <Image
-                    src={photo}
-                    alt={`Фотография проблемы ${index + 1}`}
-                    fill
-                    className="object-cover"
-                  />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="text-center py-10 bg-gray-50 rounded-lg border border-gray-200">
-              <FaFileUpload className="mx-auto text-gray-400 mb-2" size={24} />
-              <p className="text-gray-500">Нет фотографий</p>
-            </div>
-          )}
-
-          {isInReviewOrDone && hasReportPhotos && (
-            <>
-              <h3 className="text-lg font-semibold mt-6 mb-3 flex items-center">
-                <FaCheck className="text-green-500 mr-2" size={16} />
+          <Tabs defaultValue="photos" className="w-full">
+            <TabsList className="w-full grid grid-cols-2 mb-3">
+              <TabsTrigger
+                value="photos"
+                className="data-[state=active]:bg-blue-500 data-[state=active]:text-white"
+              >
+                Фото проблемы
+              </TabsTrigger>
+              <TabsTrigger
+                value="solution"
+                className="data-[state=active]:bg-green-500 data-[state=active]:text-white"
+                disabled={!hasReportPhotos}
+              >
                 Результат решения
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="photos">
+              <h3 className="text-lg font-semibold mb-3 flex items-center">
+                <FaFileUpload className="text-blue-500 mr-2" size={16} />
+                Фотографии проблемы
               </h3>
-              <div className="grid grid-cols-1 gap-4">
-                {problem.report?.photos.map((photo, index) => (
-                  <div
-                    key={index}
-                    className="relative aspect-video rounded-lg overflow-hidden border border-gray-200 shadow-sm"
-                  >
-                    <Image
-                      src={photo}
-                      alt={`Результат решения ${index + 1}`}
-                      fill
-                      className="object-cover"
-                    />
+              {problem.photos && problem.photos.length > 0 ? (
+                <div className="grid grid-cols-1 gap-4">
+                  {problem.photos.map((photo, index) => (
+                    <div
+                      key={index}
+                      className="relative aspect-video rounded-lg overflow-hidden border border-gray-200 shadow-sm"
+                    >
+                      <Image
+                        src={photo}
+                        alt={`Фотография проблемы ${index + 1}`}
+                        fill
+                        className="object-cover"
+                      />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-10 bg-gray-50 rounded-lg border border-gray-200">
+                  <FaFileUpload
+                    className="mx-auto text-gray-400 mb-2"
+                    size={24}
+                  />
+                  <p className="text-gray-500">Нет фотографий</p>
+                </div>
+              )}
+            </TabsContent>
+
+            <TabsContent value="solution">
+              {isInReviewOrDone && hasReportPhotos && (
+                <>
+                  <h3 className="text-lg font-semibold mb-3 flex items-center">
+                    <FaCheck className="text-green-500 mr-2" size={16} />
+                    Результат решения
+                  </h3>
+                  <div className="grid grid-cols-1 gap-4">
+                    {problem.report?.photos.map((photo, index) => (
+                      <div
+                        key={index}
+                        className="relative aspect-video rounded-lg overflow-hidden border border-gray-200 shadow-sm"
+                      >
+                        <Image
+                          src={photo}
+                          alt={`Результат решения ${index + 1}`}
+                          fill
+                          className="object-cover"
+                        />
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            </>
-          )}
+                </>
+              )}
+            </TabsContent>
+          </Tabs>
         </div>
       </div>
     );
   };
 
-  if (isLoadingIssues) {
+  if (isLoadingData || isLoadingIssues) {
     return (
       <div className="bg-gray-50 py-6">
         <div className="container max-w-[1200px] px-[15px] mx-auto">
@@ -1204,13 +1250,43 @@ export default function IssuesPage() {
           </Popover>
         </div>
 
+        <div className="flex flex-wrap gap-2 mt-2">
+          {searchQuery && (
+            <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100 flex gap-1 items-center">
+              Поиск: {searchQuery}
+              <Button
+                variant="ghost"
+                className="h-4 w-4 p-0 text-blue-800 hover:bg-transparent"
+                onClick={() => setSearchQuery("")}
+              >
+                ×
+              </Button>
+            </Badge>
+          )}
+          {dateFilter && (
+            <Badge className="bg-orange-100 text-orange-800 hover:bg-orange-100 flex gap-1 items-center">
+              Дата: {format(dateFilter, "dd.MM.yyyy")}
+              <Button
+                variant="ghost"
+                className="h-4 w-4 p-0 text-orange-800 hover:bg-transparent"
+                onClick={() => {
+                  setSelectedDate(undefined);
+                  setDateFilter(undefined);
+                }}
+              >
+                ×
+              </Button>
+            </Badge>
+          )}
+        </div>
+
         <div ref={tabsContainerRef} className="w-full overflow-y-auto">
           <Tabs
             defaultValue={defaultStatus}
             className="w-full space-y-6"
             onValueChange={setActiveStatus}
           >
-            <TabsList className="flex items-center justify-center rounded-md bg-gray-100 p-1 text-gray-500 overflow-x-auto max-w-full">
+            <TabsList className="flex rounded-md bg-gray-100 p-1 text-gray-500 overflow-x-auto max-w-full">
               {statuses.map((status) => (
                 <TabsTrigger
                   key={status.value}
@@ -1488,7 +1564,6 @@ export default function IssuesPage() {
         </div>
       </div>
 
-      {/* Accept Issue Modal */}
       <Dialog open={isAcceptModalOpen} onOpenChange={setIsAcceptModalOpen}>
         <DialogContent className="sm:max-w-md md:max-w-lg p-0 rounded-lg overflow-hidden shadow-lg max-h-[90vh] overflow-y-auto w-[95vw]">
           <DialogHeader className="p-6 bg-gradient-to-r from-blue-50 to-white">
@@ -1535,7 +1610,6 @@ export default function IssuesPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Complete Issue Modal (for moderator) */}
       <Dialog open={isCompleteModalOpen} onOpenChange={setIsCompleteModalOpen}>
         <DialogContent className="sm:max-w-md lg:max-w-lg p-0 rounded-lg overflow-hidden shadow-lg max-h-[90vh] overflow-y-auto w-[95vw]">
           <DialogHeader className="p-6 bg-gradient-to-r from-blue-50 to-white">
@@ -1635,7 +1709,6 @@ export default function IssuesPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Admin Complete Modal */}
       <Dialog
         open={completeAdminModalOpen}
         onOpenChange={setCompleteAdminModalOpen}
@@ -1689,7 +1762,6 @@ export default function IssuesPage() {
         </DialogContent>
       </Dialog>
 
-      {/* View Issue Details Modal */}
       <Dialog open={viewModalOpen} onOpenChange={setViewModalOpen}>
         <DialogContent className="sm:max-w-4xl p-0 rounded-lg overflow-hidden shadow-lg max-h-[90vh] overflow-y-auto w-[95vw]">
           <DialogHeader className="p-6 bg-gradient-to-r from-blue-50 to-white">
@@ -1792,7 +1864,6 @@ export default function IssuesPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation Dialog */}
       <AlertDialog open={deleteModalOpen} onOpenChange={setDeleteModalOpen}>
         <AlertDialogContent className="max-w-[95vw] w-full sm:max-w-md">
           <AlertDialogHeader>
@@ -1815,7 +1886,6 @@ export default function IssuesPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Reject Issue Dialog */}
       <AlertDialog open={rejectModalOpen} onOpenChange={setRejectModalOpen}>
         <AlertDialogContent className="max-w-[95vw] w-full sm:max-w-md">
           <AlertDialogHeader>
