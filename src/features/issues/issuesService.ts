@@ -21,9 +21,6 @@ export const getUserIssues = async (
   isAdmin: boolean,
   isModerator: boolean
 ): Promise<UserIssuesResponse> => {
-  // If user is admin, call /problems
-  // If user is moderator, call /moderator/problems
-  // Otherwise call /user/problems
   let endpoint = "/user/problems";
 
   if (isAdmin) {
@@ -40,7 +37,6 @@ export const getUserIssues = async (
 export const createIssue = async (
   issueData: CreateIssueRequest
 ): Promise<CreateIssueResponse> => {
-  // We need to use FormData to upload files
   const formData = new FormData();
   formData.append("title", issueData.title);
   formData.append("description", issueData.description);
@@ -49,7 +45,6 @@ export const createIssue = async (
   formData.append("district_id", issueData.district_id.toString());
   formData.append("address", issueData.address);
 
-  // Append each photo with the correct field name format
   if (issueData.photos && issueData.photos.length > 0) {
     issueData.photos.forEach((photo, index) => {
       formData.append(`photos[${index}]`, photo);
@@ -95,11 +90,8 @@ export const updateIssue = async (issueData: {
   data: Partial<CreateIssueRequest>;
 }): Promise<UpdateIssueResponse> => {
   const { id, data } = issueData;
-
-  // We need to use FormData to upload files
   const formData = new FormData();
 
-  // Append text fields if they exist
   if (data.title) formData.append("title", data.title);
   if (data.description) formData.append("description", data.description);
   if (data.category_id)
@@ -109,7 +101,6 @@ export const updateIssue = async (issueData: {
     formData.append("district_id", data.district_id.toString());
   if (data.address) formData.append("address", data.address);
 
-  // Append photos if they exist with the correct field name format
   if (data.photos && data.photos.length > 0) {
     data.photos.forEach((photo, index) => {
       formData.append(`photos[${index}]`, photo);
@@ -134,7 +125,7 @@ export const fetchIssuesList = async (
   if (filters.status) queryParams.append("status", filters.status);
   if (filters.search) queryParams.append("search", filters.search);
   if (filters.category_id)
-    queryParams.append("category_id", filters.category_id);
+    queryParams.append("category_id[]", filters.category_id);
   if (filters.city_id) queryParams.append("city_id", filters.city_id);
   if (filters.district_id)
     queryParams.append("district_id", filters.district_id);
