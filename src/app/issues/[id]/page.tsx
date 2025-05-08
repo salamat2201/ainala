@@ -1,3 +1,4 @@
+// app/issues/[id]/page.tsx
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
@@ -26,11 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAppDispatch, useAppSelector } from "@/lib/store";
-import {
-  fetchPublicIssueById,
-  likeIssue,
-  updateIssueLikeStatus,
-} from "@/features/issues/issuesSlice";
+import { fetchPublicIssueById, likeIssue } from "@/features/issues/issuesSlice";
 import { formatDate, getStatusName, getCategoryName } from "@/lib/utils";
 import CommentList from "@/components/comments/CommentList";
 import CommentForm from "@/components/comments/CommentForm";
@@ -39,6 +36,7 @@ import "mapbox-gl/dist/mapbox-gl.css";
 import { Skeleton } from "@/components/ui/skeleton";
 import { use } from "react";
 import { fetchComments } from "@/features/comments/commentsSlice";
+import { useToast } from "@/components/ui/use-toast";
 
 mapboxgl.accessToken =
   "pk.eyJ1IjoibWVpcm1hbi1pcy1yZWF0b3IiLCJhIjoiY2x5NjVnajRtMDc0ZjJsc2F3N2Q0NDRzbSJ9.13Tc_KoZqw1j0Fo79Eo1iw";
@@ -52,6 +50,7 @@ export default function IssuePage({
   const issueId = id;
   const dispatch = useAppDispatch();
   const router = useRouter();
+  const { toast } = useToast();
   const { currentIssue, isLoadingIssue, error } = useAppSelector(
     (state) => state.issues
   );
@@ -64,6 +63,7 @@ export default function IssuePage({
   const [isLiked, setIsLiked] = useState(false);
   const [likesCount, setLikesCount] = useState(0);
   const [commentAdded, setCommentAdded] = useState(false);
+  const [isLikeLoading, setIsLikeLoading] = useState(false);
 
   useEffect(() => {
     if (issueId) {
@@ -144,25 +144,36 @@ export default function IssuePage({
     };
   }, [currentIssue]);
 
-  const handleLike = () => {
-    if (isAuthenticated && issueId) {
-      const newLikedState = !isLiked;
-      const newLikesCount = isLiked ? likesCount - 1 : likesCount + 1;
-
-      setIsLiked(newLikedState);
-      setLikesCount(newLikesCount);
-
-      dispatch(
-        updateIssueLikeStatus({
-          issueId,
-          liked: newLikedState,
-          count: newLikesCount,
-        })
-      );
-
-      dispatch(likeIssue(issueId));
-    } else {
+  const handleLike = async () => {
+    if (!isAuthenticated) {
       router.push("/auth/login");
+      return;
+    }
+
+    if (isLikeLoading || !issueId) return;
+
+    try {
+      setIsLikeLoading(true);
+
+      const resultAction = await dispatch(likeIssue(issueId)).unwrap();
+
+      if (resultAction && resultAction.likes) {
+        setIsLiked(resultAction.likes.liked_by_user || false);
+        setLikesCount(resultAction.likes.count || 0);
+      } else {
+        setIsLiked(!isLiked);
+        setLikesCount(isLiked ? likesCount - 1 : likesCount + 1);
+      }
+    } catch{
+      toast({
+        title: "Ошибка",
+        description: "Не удалось обновить статус лайка. Попробуйте позже.",
+        variant: "destructive",
+      });
+
+      dispatch(fetchPublicIssueById(issueId));
+    } finally {
+      setIsLikeLoading(false);
     }
   };
 
@@ -695,6 +706,7 @@ export default function IssuePage({
                   <Button
                     onClick={handleLike}
                     variant="outline"
+                    disabled={isLikeLoading}
                     className={`w-auto px-4 flex items-center justify-between border border-gray-200 transition-all duration-300 ${
                       isLiked
                         ? "hover:bg-blue-500 hover:text-white bg-blue-500 text-white"

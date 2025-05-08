@@ -1,7 +1,7 @@
 // src/app/account/issues/page.tsx
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -25,6 +25,7 @@ import {
   FaCity,
   FaInfoCircle,
   FaFileUpload,
+  FaSpinner,
 } from "react-icons/fa";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -172,7 +173,7 @@ export default function IssuesPage() {
   const marker = useRef<mapboxgl.Marker | null>(null);
   const tabsContainerRef = useRef<HTMLDivElement>(null);
 
-  const fetchIssuesDirectly = async () => {
+  const fetchIssuesDirectly = useCallback(async () => {
     setIsLoadingData(true);
     try {
       const isUserAdmin = user?.role === "admin";
@@ -187,20 +188,20 @@ export default function IssuesPage() {
     } finally {
       setIsLoadingData(false);
     }
-  };
+  }, [user?.role]);
 
   useEffect(() => {
     fetchIssuesDirectly();
     if (!resources && !isLoadingResources) {
       dispatch(fetchProblemResources());
     }
-  }, [dispatch, resources, isLoadingResources]);
+  }, [dispatch, resources, isLoadingResources, fetchIssuesDirectly]);
 
   useEffect(() => {
     if (successMessage && isSubmitting === false) {
       fetchIssuesDirectly();
     }
-  }, [successMessage, isSubmitting]);
+  }, [successMessage, isSubmitting, fetchIssuesDirectly]);
 
   useEffect(() => {
     if (viewModalOpen && currentIssue && mapContainer.current) {
@@ -1022,17 +1023,82 @@ export default function IssuesPage() {
     );
   };
 
+  const renderSkeletonCard = (index: number) => (
+    <Card
+      key={index}
+      className="border border-gray-200 rounded-lg bg-white shadow-sm"
+    >
+      <CardHeader className="p-4">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+          <div className="w-full sm:w-3/4">
+            <Skeleton className="h-6 w-full sm:w-48 mb-2" />
+            <div className="flex flex-wrap gap-2">
+              <Skeleton className="h-5 w-20 rounded-full" />
+              <Skeleton className="h-5 w-24 rounded-full" />
+              <Skeleton className="h-5 w-32 rounded-full" />
+            </div>
+          </div>
+          <div className="flex gap-2 mt-2 sm:mt-0">
+            <Skeleton className="h-9 w-24 sm:w-9 rounded-md" />
+            <Skeleton className="h-9 w-24 sm:w-9 rounded-md" />
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="p-4">
+        <Skeleton className="h-4 w-full mb-1" />
+        <Skeleton className="h-4 w-5/6 mb-1" />
+        <Skeleton className="h-4 w-4/6 mb-4" />
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+          <div>
+            <Skeleton className="h-3 w-20 mb-1" />
+            <Skeleton className="h-5 w-32" />
+          </div>
+          <div>
+            <Skeleton className="h-3 w-20 mb-1" />
+            <Skeleton className="h-5 w-32" />
+          </div>
+          <div className="hidden sm:block">
+            <Skeleton className="h-3 w-20 mb-1" />
+            <Skeleton className="h-5 w-32" />
+          </div>
+          <div className="hidden lg:block">
+            <Skeleton className="h-3 w-20 mb-1" />
+            <Skeleton className="h-5 w-32" />
+          </div>
+        </div>
+
+        <div className="flex flex-col sm:flex-row justify-between mt-4 gap-3">
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-1">
+              <Skeleton className="h-4 w-4" />
+              <Skeleton className="h-4 w-8" />
+            </div>
+            <div className="flex items-center gap-1">
+              <Skeleton className="h-4 w-4" />
+              <Skeleton className="h-4 w-8" />
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Skeleton className="h-9 w-32 sm:w-40" />
+            <Skeleton className="h-9 w-32 sm:w-40" />
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+
   if (isLoadingData || isLoadingIssues) {
     return (
       <div className="bg-gray-50 py-6">
         <div className="container max-w-[1200px] px-[15px] mx-auto">
           <div className="space-y-6">
-            <div className="flex justify-between">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
               <div>
-                <Skeleton className="h-8 w-64 mb-2" />
-                <Skeleton className="h-5 w-96" />
+                <Skeleton className="h-8 w-full sm:w-64 mb-2" />
+                <Skeleton className="h-5 w-full sm:w-96" />
               </div>
-              <Skeleton className="h-10 w-40" />
+              <Skeleton className="h-10 w-full sm:w-40" />
             </div>
 
             <div className="flex flex-col sm:flex-row gap-4">
@@ -1040,63 +1106,15 @@ export default function IssuesPage() {
               <Skeleton className="h-10 w-full sm:w-1/4" />
             </div>
 
-            <Skeleton className="h-10 w-full" />
+            <div className="overflow-x-auto">
+              <Skeleton className="h-12 w-full" />
+            </div>
 
             <div className="space-y-4">
-              {[...Array(3)].map((_, i) => (
-                <Card
-                  key={i}
-                  className="border border-gray-200 rounded-lg bg-white shadow-sm"
-                >
-                  <CardHeader className="p-4">
-                    <div className="flex justify-between">
-                      <div>
-                        <Skeleton className="h-6 w-48 mb-2" />
-                        <div className="flex gap-2">
-                          <Skeleton className="h-5 w-20 rounded-full" />
-                          <Skeleton className="h-5 w-24 rounded-full" />
-                          <Skeleton className="h-5 w-32 rounded-full" />
-                        </div>
-                      </div>
-                      <div className="flex gap-2">
-                        <Skeleton className="h-10 w-10 rounded-md" />
-                        <Skeleton className="h-10 w-10 rounded-md" />
-                      </div>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="p-4">
-                    <Skeleton className="h-4 w-full mb-1" />
-                    <Skeleton className="h-4 w-5/6 mb-1" />
-                    <Skeleton className="h-4 w-4/6 mb-4" />
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <Skeleton className="h-3 w-20 mb-1" />
-                        <Skeleton className="h-5 w-32" />
-                      </div>
-                      <div>
-                        <Skeleton className="h-3 w-20 mb-1" />
-                        <Skeleton className="h-5 w-32" />
-                      </div>
-                    </div>
-
-                    <div className="flex justify-between mt-4">
-                      <div className="flex gap-4">
-                        <div className="flex items-center gap-1">
-                          <Skeleton className="h-4 w-4" />
-                          <Skeleton className="h-4 w-8" />
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <Skeleton className="h-4 w-4" />
-                          <Skeleton className="h-4 w-8" />
-                        </div>
-                      </div>
-                      <Skeleton className="h-9 w-32" />
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-              <Skeleton className="h-10 w-64 mx-auto" />
+              {[...Array(3)].map((_, i) => renderSkeletonCard(i))}
+              <div className="flex justify-center">
+                <Skeleton className="h-10 w-64" />
+              </div>
             </div>
           </div>
         </div>
@@ -1362,8 +1380,13 @@ export default function IssuesPage() {
                                   onClick={() =>
                                     handleViewIssueDetails(issue.id)
                                   }
+                                  disabled={isLoadingIssue}
                                 >
-                                  <FaEye className="h-4 w-4 mr-1" />
+                                  {isLoadingIssue ? (
+                                    <FaSpinner className="h-4 w-4 mr-1 animate-spin" />
+                                  ) : (
+                                    <FaEye className="h-4 w-4 mr-1" />
+                                  )}
                                   <span className="hidden sm:inline">
                                     Просмотр
                                   </span>
@@ -1378,6 +1401,7 @@ export default function IssuesPage() {
                                         size="sm"
                                         variant="ghost"
                                         className="h-8 sm:h-9 rounded-md hover:bg-blue-50 hover:text-blue-600"
+                                        disabled={isSubmitting}
                                       >
                                         <FaEdit className="h-4 w-4 mr-1" />
                                         <span className="hidden sm:inline">
@@ -1395,8 +1419,14 @@ export default function IssuesPage() {
                                       setIssueToDelete(issue);
                                       setDeleteModalOpen(true);
                                     }}
+                                    disabled={isSubmitting}
                                   >
-                                    <FaTrash className="h-4 w-4 mr-1" />
+                                    {isSubmitting &&
+                                    issueToDelete?.id === issue.id ? (
+                                      <FaSpinner className="h-4 w-4 mr-1 animate-spin" />
+                                    ) : (
+                                      <FaTrash className="h-4 w-4 mr-1" />
+                                    )}
                                     <span className="hidden sm:inline">
                                       Удалить
                                     </span>
@@ -1474,14 +1504,24 @@ export default function IssuesPage() {
                                         size="sm"
                                         className="bg-green-600 hover:bg-green-700 text-white h-9 rounded-md px-3"
                                         onClick={() => handleAcceptIssue(issue)}
+                                        disabled={isSubmitting}
                                       >
+                                        {isSubmitting &&
+                                        selectedIssue?.id === issue.id ? (
+                                          <FaSpinner className="mr-2 h-4 w-4 animate-spin" />
+                                        ) : null}
                                         Назначить исполнителя
                                       </Button>
                                       <Button
                                         size="sm"
                                         className="bg-red-500 text-white hover:bg-red-600 h-9 rounded-md px-3"
                                         onClick={() => handleRejectIssue(issue)}
+                                        disabled={isSubmitting}
                                       >
+                                        {isSubmitting &&
+                                        issueToReject?.id === issue.id ? (
+                                          <FaSpinner className="mr-2 h-4 w-4 animate-spin" />
+                                        ) : null}
                                         Отклонить
                                       </Button>
                                     </>
@@ -1495,14 +1535,24 @@ export default function IssuesPage() {
                                         onClick={() =>
                                           handleAdminCompleteIssue(issue)
                                         }
+                                        disabled={isSubmitting}
                                       >
+                                        {isSubmitting &&
+                                        issueToComplete?.id === issue.id ? (
+                                          <FaSpinner className="mr-2 h-4 w-4 animate-spin" />
+                                        ) : null}
                                         Подтвердить выполнение
                                       </Button>
                                       <Button
                                         size="sm"
                                         className="bg-red-500 text-white hover:bg-red-600 h-9 rounded-md px-3"
                                         onClick={() => handleRejectIssue(issue)}
+                                        disabled={isSubmitting}
                                       >
+                                        {isSubmitting &&
+                                        issueToReject?.id === issue.id ? (
+                                          <FaSpinner className="mr-2 h-4 w-4 animate-spin" />
+                                        ) : null}
                                         Вернуть на доработку
                                       </Button>
                                     </>
@@ -1517,7 +1567,12 @@ export default function IssuesPage() {
                                       size="sm"
                                       className="bg-blue-600 hover:bg-blue-700 text-white h-9 rounded-md px-3"
                                       onClick={() => handleCompleteIssue(issue)}
+                                      disabled={isSubmitting}
                                     >
+                                      {isSubmitting &&
+                                      selectedIssue?.id === issue.id ? (
+                                        <FaSpinner className="mr-2 h-4 w-4 animate-spin" />
+                                      ) : null}
                                       Отметить как выполненное
                                     </Button>
                                   )}
@@ -1602,9 +1657,16 @@ export default function IssuesPage() {
             <Button
               onClick={handleAcceptSubmit}
               className="bg-blue-500 text-white hover:bg-blue-600"
-              disabled={!responsiblePerson}
+              disabled={!responsiblePerson || isSubmitting}
             >
-              Подтвердить
+              {isSubmitting ? (
+                <>
+                  <FaSpinner className="mr-2 h-4 w-4 animate-spin" />
+                  Подтверждение...
+                </>
+              ) : (
+                "Подтвердить"
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1695,15 +1757,25 @@ export default function IssuesPage() {
               variant="outline"
               onClick={() => setIsCompleteModalOpen(false)}
               className="border border-gray-200 bg-white hover:bg-gray-100"
+              disabled={isSubmitting}
             >
               Отмена
             </Button>
             <Button
               onClick={handleCompleteSubmit}
               className="bg-blue-500 text-white hover:bg-blue-600"
-              disabled={resultPhotos.length === 0 || completeComment === ""}
+              disabled={
+                resultPhotos.length === 0 || completeComment === "" || isSubmitting
+              }
             >
-              Отправить на проверку
+              {isSubmitting ? (
+                <>
+                  <FaSpinner className="mr-2 h-4 w-4 animate-spin" />
+                  Отправка...
+                </>
+              ) : (
+                "Отправить на проверку"
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1749,14 +1821,23 @@ export default function IssuesPage() {
               variant="outline"
               onClick={() => setCompleteAdminModalOpen(false)}
               className="border border-gray-200 bg-white hover:bg-gray-100"
+              disabled={isSubmitting}
             >
               Отмена
             </Button>
             <Button
               onClick={handleAdminCompleteSubmit}
               className="bg-green-600 hover:bg-green-700 text-white"
+              disabled={isSubmitting}
             >
-              Подтвердить выполнение
+              {isSubmitting ? (
+                <>
+                  <FaSpinner className="mr-2 h-4 w-4 animate-spin" />
+                  Подтверждение...
+                </>
+              ) : (
+                "Подтвердить выполнение"
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1874,13 +1955,20 @@ export default function IssuesPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="flex-col sm:flex-row gap-2">
-            <AlertDialogCancel>Отмена</AlertDialogCancel>
+            <AlertDialogCancel disabled={isSubmitting}>Отмена</AlertDialogCancel>
             <AlertDialogAction
               className="bg-red-500 text-white hover:bg-red-600"
               onClick={handleDeleteIssue}
               disabled={isSubmitting}
             >
-              {isSubmitting ? "Удаление..." : "Удалить"}
+              {isSubmitting ? (
+                <>
+                  <FaSpinner className="mr-2 h-4 w-4 animate-spin" />
+                  Удаление...
+                </>
+              ) : (
+                "Удалить"
+              )}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1906,12 +1994,20 @@ export default function IssuesPage() {
             />
           </div>
           <AlertDialogFooter className="flex-col sm:flex-row gap-2">
-            <AlertDialogCancel>Отмена</AlertDialogCancel>
+            <AlertDialogCancel disabled={isSubmitting}>Отмена</AlertDialogCancel>
             <AlertDialogAction
               className="bg-red-500 text-white hover:bg-red-600"
               onClick={handleRejectSubmit}
+              disabled={isSubmitting || !rejectReason.trim()}
             >
-              Отклонить
+              {isSubmitting ? (
+                <>
+                  <FaSpinner className="mr-2 h-4 w-4 animate-spin" />
+                  Отклонение...
+                </>
+              ) : (
+                "Отклонить"
+              )}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

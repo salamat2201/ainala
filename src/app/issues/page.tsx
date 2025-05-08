@@ -46,6 +46,7 @@ import { useToast } from "@/components/ui/use-toast";
 import {
   fetchProblemResources,
   likeIssue,
+  updateIssueLikeStatus,
 } from "@/features/issues/issuesSlice";
 import { fetchIssuesList } from "@/features/issues/issuesService";
 import { 
@@ -79,6 +80,7 @@ export default function IssuesPage() {
 
   const [likedIssues, setLikedIssues] = useState<Record<string, boolean>>({});
   const [likeCounts, setLikeCounts] = useState<Record<string, number>>({});
+  const [likeLoadingStates, setLikeLoadingStates] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     dispatch(fetchProblemResources());
@@ -183,27 +185,35 @@ export default function IssuesPage() {
       return;
     }
 
-    try {
-      setLikedIssues((prev) => ({
-        ...prev,
-        [issueId]: !prev[issueId],
-      }));
+    if (likeLoadingStates[issueId]) return;
 
-      setLikeCounts((prev) => ({
-        ...prev,
-        [issueId]: prev[issueId] + (likedIssues[issueId] ? -1 : 1),
+    try {
+      setLikeLoadingStates(prev => ({ ...prev, [issueId]: true }));
+      
+      const newLikedState = !likedIssues[issueId];
+      const newCount = likeCounts[issueId] + (newLikedState ? 1 : -1);
+      
+      setLikedIssues(prev => ({ ...prev, [issueId]: newLikedState }));
+      setLikeCounts(prev => ({ ...prev, [issueId]: newCount }));
+      
+      dispatch(updateIssueLikeStatus({
+        issueId,
+        liked: newLikedState,
+        count: newCount
       }));
 
       await dispatch(likeIssue(issueId)).unwrap();
     } catch {
-      setLikedIssues((prev) => ({
-        ...prev,
-        [issueId]: !prev[issueId],
-      }));
-
-      setLikeCounts((prev) => ({
-        ...prev,
-        [issueId]: prev[issueId] + (likedIssues[issueId] ? 1 : -1),
+      const prevLikedState = !likedIssues[issueId];
+      const prevCount = likeCounts[issueId] + (prevLikedState ? 1 : -1);
+      
+      setLikedIssues(prev => ({ ...prev, [issueId]: prevLikedState }));
+      setLikeCounts(prev => ({ ...prev, [issueId]: prevCount }));
+      
+      dispatch(updateIssueLikeStatus({
+        issueId,
+        liked: prevLikedState,
+        count: prevCount
       }));
 
       toast({
@@ -212,6 +222,8 @@ export default function IssuesPage() {
           "Не удалось обновить статус лайка. Пожалуйста, попробуйте позже.",
         variant: "destructive",
       });
+    } finally {
+      setLikeLoadingStates(prev => ({ ...prev, [issueId]: false }));
     }
   };
 
@@ -852,8 +864,9 @@ export default function IssuesPage() {
                               <div className="flex items-center gap-1.5">
                                 <FaThumbsUp className="h-3 w-3 sm:h-4 sm:w-4 text-blue-500" />
                                 <span className="text-xs sm:text-sm text-gray-700 font-medium">
-                                  {likeCounts[issue.problem_id] ||
-                                    issue.likes.count}
+                                  {likeCounts[issue.problem_id] !== undefined
+                                    ? likeCounts[issue.problem_id]
+                                    : issue.likes.count}
                                 </span>
                               </div>
                               <div className="flex items-center gap-1.5">
@@ -866,19 +879,24 @@ export default function IssuesPage() {
                             {isAuthenticated && (
                               <Button
                                 className={`w-full sm:w-auto h-8 rounded-md px-3 ${
-                                  likedIssues[issue.problem_id] ||
-                                  issue.likes.liked_by_user
+                                  likedIssues[issue.problem_id] !== undefined
+                                    ? likedIssues[issue.problem_id]
+                                      ? "bg-blue-500 text-white hover:bg-blue-600"
+                                      : "bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200"
+                                    : issue.likes.liked_by_user
                                     ? "bg-blue-500 text-white hover:bg-blue-600"
                                     : "bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200"
                                 }`}
-                                onClick={() =>
-                                  handleLike(issue.problem_id.toString())
-                                }
+                                onClick={() => handleLike(issue.problem_id.toString())}
+                                disabled={likeLoadingStates[issue.problem_id]}
                               >
                                 <FaThumbsUp className="h-3 w-3 mr-1.5" />
                                 <span className="text-xs">
-                                  {likedIssues[issue.problem_id] ||
-                                  issue.likes.liked_by_user
+                                  {likedIssues[issue.problem_id] !== undefined
+                                    ? likedIssues[issue.problem_id]
+                                      ? "Лайк"
+                                      : "Нравится"
+                                    : issue.likes.liked_by_user
                                     ? "Лайк"
                                     : "Нравится"}
                                 </span>
