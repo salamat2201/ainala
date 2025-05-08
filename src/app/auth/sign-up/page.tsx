@@ -125,7 +125,7 @@ export default function SignUpPage() {
                       <div className="relative">
                         <FormControl>
                           <Input
-                            placeholder="Иван Иванов"
+                            placeholder="Иван"
                             {...field}
                             className="!pl-10 h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm"
                           />
