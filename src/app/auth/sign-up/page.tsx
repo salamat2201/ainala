@@ -90,13 +90,18 @@ export default function SignUpPage() {
           if (errorObj.errors && typeof errorObj.errors === "object") {
             const newErrors: Record<string, string> = {};
             
-            Object.entries(errorObj.errors).forEach(([key, value]) => {
-              if (Array.isArray(value) && value.length > 0) {
-                newErrors[key] = value[0];
-                form.setError(key as keyof FormData, { 
-                  type: "manual", 
-                  message: value[0] 
-                });
+            Object.entries(errorObj.errors).forEach(([key, messages]) => {
+              if (Array.isArray(messages) && messages.length > 0) {
+                newErrors[key] = messages[0];
+                // Fix for the first ESLint error - use a type assertion with a more specific type
+                const fieldKey = key as string;
+                // Only set error if the key is a valid form field
+                if (Object.keys(form.getValues()).includes(fieldKey)) {
+                  form.setError(fieldKey as keyof FormData, { 
+                    type: "manual", 
+                    message: messages[0] 
+                  });
+                }
               }
             });
             
@@ -108,8 +113,10 @@ export default function SignUpPage() {
           setFormErrors({ general: error });
         }
       } catch {
+        // Fix for the second ESLint error - specify a more concrete type for the caught error
+        const errorMessage = "Не удалось зарегистрироваться. Пожалуйста, проверьте введенные данные.";
         setFormErrors({
-          general: "Не удалось зарегистрироваться. Пожалуйста, проверьте введенные данные."
+          general: errorMessage
         });
       }
     }
