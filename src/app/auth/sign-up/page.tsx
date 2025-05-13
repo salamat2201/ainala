@@ -1,3 +1,4 @@
+// src/app/auth/sign-up/page.tsx
 "use client";
 
 import { useState, useEffect } from "react";
@@ -32,7 +33,7 @@ const formSchema = z
       .string()
       .min(2, "Имя должно содержать не менее 2 символов")
       .max(50, "Имя не должно превышать 50 символов")
-      .regex(/^[а-яА-Яa-zA-Z\s]+$/, "Имя должно содержать только буквы"),
+      .regex(/^[а-яА-Яa-zA-Z]+$/, "Имя должно содержать только буквы без пробелов"),
     email: z
       .string()
       .email("Неверный формат email")
@@ -61,7 +62,7 @@ type FormData = z.infer<typeof formSchema>;
 export default function SignUpPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [formErrors, setFormErrors] = useState<string | null>(null);
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const { register, isLoading, error } = useAuth();
 
   const form = useForm<FormData>({
@@ -77,22 +78,44 @@ export default function SignUpPage() {
 
   useEffect(() => {
     if (error) {
-      setFormErrors(
-        typeof error === "string"
-          ? error
-          : "Ошибка при регистрации. Пожалуйста, попробуйте снова."
-      );
+      try {
+        if (typeof error === "object" && error !== null) {
+          const errorObj = error as any;
+          
+          if (errorObj.errors && typeof errorObj.errors === "object") {
+            const newErrors: Record<string, string> = {};
+            
+            Object.entries(errorObj.errors).forEach(([key, value]) => {
+              if (Array.isArray(value) && value.length > 0) {
+                newErrors[key] = value[0];
+                form.setError(key as any, { 
+                  type: "manual", 
+                  message: value[0] 
+                });
+              }
+            });
+            
+            setFormErrors(newErrors);
+          } else if (errorObj.message) {
+            setFormErrors({ general: errorObj.message });
+          }
+        } else if (typeof error === "string") {
+          setFormErrors({ general: error });
+        }
+      } catch {
+        setFormErrors({
+          general: "Не удалось зарегистрироваться. Пожалуйста, проверьте введенные данные."
+        });
+      }
     }
-  }, [error]);
+  }, [error, form]);
 
   const onSubmit = async (data: FormData) => {
-    setFormErrors(null);
+    setFormErrors({});
     try {
       await register(data);
-    } catch {
-      setFormErrors(
-        "Не удалось зарегистрироваться. Пожалуйста, проверьте введенные данные."
-      );
+    } catch (error) {
+      console.error("Registration error:", error);
     }
   };
 
@@ -234,12 +257,9 @@ export default function SignUpPage() {
                     </FormItem>
                   )}
                 />
-                {(formErrors || error) && (
+                {(formErrors.general || formErrors.email) && (
                   <div className="text-sm font-medium text-red-500 p-2 bg-red-50 rounded">
-                    {formErrors ||
-                      (typeof error === "string"
-                        ? error
-                        : "Ошибка при регистрации")}
+                    {formErrors.email || formErrors.general}
                   </div>
                 )}
                 <div className="text-xs text-gray-500 space-y-1 mt-2">
