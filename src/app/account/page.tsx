@@ -242,7 +242,7 @@ export default function AccountPage() {
                       key={issue.id}
                       className="p-4 hover:bg-gray-50 transition-colors"
                     >
-                      <div className="flex justify-between mb-2">
+                      <div className="flex justify-between mb-2 items-start">
                         <h3 className="font-medium text-gray-900 text-base">
                           {issue.title}
                         </h3>

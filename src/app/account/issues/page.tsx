@@ -138,6 +138,7 @@ export default function IssuesPage() {
   const isModerator = user?.role === "moderator";
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [tempSearchQuery, setTempSearchQuery] = useState("");
   const [isAcceptModalOpen, setIsAcceptModalOpen] = useState(false);
   const [isCompleteModalOpen, setIsCompleteModalOpen] = useState(false);
   const [selectedIssue, setSelectedIssue] = useState<IssueItem | null>(null);
@@ -172,6 +173,7 @@ export default function IssuesPage() {
   const map = useRef<mapboxgl.Map | null>(null);
   const marker = useRef<mapboxgl.Marker | null>(null);
   const tabsContainerRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const fetchIssuesDirectly = useCallback(async () => {
     setIsLoadingData(true);
@@ -237,8 +239,8 @@ export default function IssuesPage() {
             "problem" in currentIssue && currentIssue.problem
               ? currentIssue.problem.location?.address
               : "data" in currentIssue && currentIssue.data
-              ? currentIssue.data.location?.address
-              : currentIssue.location?.address;
+                ? currentIssue.data.location?.address
+                : currentIssue.location?.address;
 
           const popup = new mapboxgl.Popup({ offset: 25 })
             .setLngLat([lng, lat])
@@ -507,6 +509,17 @@ export default function IssuesPage() {
     }
   };
 
+  const handleSearch = () => {
+    setSearchQuery(tempSearchQuery);
+    setCurrentPage(1);
+  };
+
+  const handleSearchKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      handleSearch();
+    }
+  };
+
   const getStatusBadgeClass = (status: string) => {
     const statusColors = {
       "to do": "bg-gray-100 text-gray-800 hover:bg-gray-100",
@@ -586,15 +599,14 @@ export default function IssuesPage() {
             setDateFilter(newDate);
             setCalendarOpen(false);
           }}
-          className={`h-8 w-8 mx-auto rounded-full flex items-center justify-center text-sm ${
-            isToday
+          className={`h-8 w-8 mx-auto rounded-full flex items-center justify-center text-sm ${isToday
               ? "bg-blue-100 text-blue-600 font-bold"
               : isSelected
-              ? "bg-blue-500 text-white"
-              : hasIssue
-              ? "bg-blue-50 text-blue-600 font-medium"
-              : "text-gray-700 hover:bg-gray-100"
-          }`}
+                ? "bg-blue-500 text-white"
+                : hasIssue
+                  ? "bg-blue-50 text-blue-600 font-medium"
+                  : "text-gray-700 hover:bg-gray-100"
+            }`}
         >
           {day}
         </button>
@@ -663,9 +675,8 @@ export default function IssuesPage() {
               variant={currentPage === page ? "default" : "outline"}
               size="sm"
               onClick={() => onPageChange(page)}
-              className={`h-8 w-8 p-0 ${
-                currentPage === page ? "bg-blue-500 text-white" : ""
-              }`}
+              className={`h-8 w-8 p-0 ${currentPage === page ? "bg-blue-500 text-white" : ""
+                }`}
             >
               {page}
             </Button>
@@ -769,27 +780,27 @@ export default function IssuesPage() {
                   problem.status === "pending"
                     ? "to do"
                     : problem.status === "in_progress"
-                    ? "progress"
-                    : problem.status === "in_review"
-                    ? "review"
-                    : problem.status === "done"
-                    ? "done"
-                    : problem.status === "declined"
-                    ? "reject"
-                    : "to do"
+                      ? "progress"
+                      : problem.status === "in_review"
+                        ? "review"
+                        : problem.status === "done"
+                          ? "done"
+                          : problem.status === "declined"
+                            ? "reject"
+                            : "to do"
                 )}`}
               >
                 {problem.status === "pending"
                   ? "К выполнению"
                   : problem.status === "in_progress"
-                  ? "В работе"
-                  : problem.status === "in_review"
-                  ? "На проверке"
-                  : problem.status === "done"
-                  ? "Выполнено"
-                  : problem.status === "declined"
-                  ? "Отклонено"
-                  : "К выполнению"}
+                    ? "В работе"
+                    : problem.status === "in_review"
+                      ? "На проверке"
+                      : problem.status === "done"
+                        ? "Выполнено"
+                        : problem.status === "declined"
+                          ? "Отклонено"
+                          : "К выполнению"}
               </Badge>
             </div>
             <p className="text-gray-700 whitespace-pre-line">
@@ -876,10 +887,10 @@ export default function IssuesPage() {
                       {problem.status === "in_progress"
                         ? "В работе"
                         : problem.status === "in_review"
-                        ? "На проверке"
-                        : problem.status === "done"
-                        ? "Выполнено"
-                        : ""}
+                          ? "На проверке"
+                          : problem.status === "done"
+                            ? "Выполнено"
+                            : ""}
                     </p>
                   </div>
                 )}
@@ -1131,15 +1142,15 @@ export default function IssuesPage() {
               {isAdmin
                 ? "Управление проблемами"
                 : isModerator
-                ? "Проблемы на исполнении"
-                : "Мои проблемы"}
+                  ? "Проблемы на исполнении"
+                  : "Мои проблемы"}
             </h1>
             <p className="text-gray-500">
               {isAdmin
                 ? "Просмотр и управление всеми проблемами города"
                 : isModerator
-                ? "Список проблем, назначенных вам для решения"
-                : "Список всех созданных вами проблем и их статусы"}
+                  ? "Список проблем, назначенных вам для решения"
+                  : "Список всех созданных вами проблем и их статусы"}
             </p>
           </div>
           {!isAdmin && !isModerator && (
@@ -1153,14 +1164,24 @@ export default function IssuesPage() {
         </div>
 
         <div className="flex flex-col sm:flex-row gap-4">
-          <div className="relative flex-1">
-            <FaSearch className="absolute left-3 top-3 h-4 w-4 text-blue-400" />
-            <Input
-              placeholder="Поиск проблем..."
-              className="!pl-10 h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm focus:border-blue-500"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
+          <div className="relative flex-1 flex">
+            <div className="relative flex-1">
+              <FaSearch className="absolute left-3 top-3 h-4 w-4 text-blue-400" />
+              <Input
+                placeholder="Поиск проблем..."
+                className="!pl-10 h-10 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm focus:border-blue-500"
+                value={tempSearchQuery}
+                onChange={(e) => setTempSearchQuery(e.target.value)}
+                onKeyPress={handleSearchKeyPress}
+                ref={searchInputRef}
+              />
+            </div>
+            <Button
+              onClick={handleSearch}
+              className="ml-2 h-10 bg-blue-500 text-white hover:bg-blue-600"
+            >
+              Поиск
+            </Button>
           </div>
 
           <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
@@ -1275,7 +1296,10 @@ export default function IssuesPage() {
               <Button
                 variant="ghost"
                 className="h-4 w-4 p-0 text-blue-800 hover:bg-transparent"
-                onClick={() => setSearchQuery("")}
+                onClick={() => {
+                  setSearchQuery("");
+                  setTempSearchQuery("");
+                }}
               >
                 ×
               </Button>
@@ -1359,8 +1383,8 @@ export default function IssuesPage() {
                                       {issue.importance === "high"
                                         ? "Высокий приоритет"
                                         : issue.importance === "medium"
-                                        ? "Средний приоритет"
-                                        : "Низкий приоритет"}
+                                          ? "Средний приоритет"
+                                          : "Низкий приоритет"}
                                     </Badge>
                                   )}
                                   {issue.city && (
@@ -1422,7 +1446,7 @@ export default function IssuesPage() {
                                     disabled={isSubmitting}
                                   >
                                     {isSubmitting &&
-                                    issueToDelete?.id === issue.id ? (
+                                      issueToDelete?.id === issue.id ? (
                                       <FaSpinner className="h-4 w-4 mr-1 animate-spin" />
                                     ) : (
                                       <FaTrash className="h-4 w-4 mr-1" />
@@ -1507,7 +1531,7 @@ export default function IssuesPage() {
                                         disabled={isSubmitting}
                                       >
                                         {isSubmitting &&
-                                        selectedIssue?.id === issue.id ? (
+                                          selectedIssue?.id === issue.id ? (
                                           <FaSpinner className="mr-2 h-4 w-4 animate-spin" />
                                         ) : null}
                                         Назначить исполнителя
@@ -1519,7 +1543,7 @@ export default function IssuesPage() {
                                         disabled={isSubmitting}
                                       >
                                         {isSubmitting &&
-                                        issueToReject?.id === issue.id ? (
+                                          issueToReject?.id === issue.id ? (
                                           <FaSpinner className="mr-2 h-4 w-4 animate-spin" />
                                         ) : null}
                                         Отклонить
@@ -1538,7 +1562,7 @@ export default function IssuesPage() {
                                         disabled={isSubmitting}
                                       >
                                         {isSubmitting &&
-                                        issueToComplete?.id === issue.id ? (
+                                          issueToComplete?.id === issue.id ? (
                                           <FaSpinner className="mr-2 h-4 w-4 animate-spin" />
                                         ) : null}
                                         Подтвердить выполнение
@@ -1550,7 +1574,7 @@ export default function IssuesPage() {
                                         disabled={isSubmitting}
                                       >
                                         {isSubmitting &&
-                                        issueToReject?.id === issue.id ? (
+                                          issueToReject?.id === issue.id ? (
                                           <FaSpinner className="mr-2 h-4 w-4 animate-spin" />
                                         ) : null}
                                         Вернуть на доработку
@@ -1570,7 +1594,7 @@ export default function IssuesPage() {
                                       disabled={isSubmitting}
                                     >
                                       {isSubmitting &&
-                                      selectedIssue?.id === issue.id ? (
+                                        selectedIssue?.id === issue.id ? (
                                         <FaSpinner className="mr-2 h-4 w-4 animate-spin" />
                                       ) : null}
                                       Отметить как выполненное
@@ -1600,8 +1624,8 @@ export default function IssuesPage() {
                       {searchQuery || dateFilter
                         ? `Не найдено проблем по заданным параметрам`
                         : `В разделе "${getStatusName(
-                            statusItem.value
-                          )}" пока нет проблем`}
+                          statusItem.value
+                        )}" пока нет проблем`}
                     </p>
                     {!isAdmin && !isModerator && (
                       <Link href="/account/add-issue">
@@ -1852,8 +1876,8 @@ export default function IssuesPage() {
                   ? "problem" in currentIssue
                     ? currentIssue.problem.title
                     : "data" in currentIssue
-                    ? currentIssue.data.title
-                    : currentIssue.title || "Детали проблемы"
+                      ? currentIssue.data.title
+                      : currentIssue.title || "Детали проблемы"
                   : "Детали проблемы"}
               </span>
               {currentIssue && (
@@ -1862,67 +1886,67 @@ export default function IssuesPage() {
                     currentIssue.problem?.status === "pending"
                       ? "to do"
                       : currentIssue.problem?.status === "in_progress"
-                      ? "progress"
-                      : currentIssue.problem?.status === "in_review"
-                      ? "review"
-                      : currentIssue.problem?.status === "done"
-                      ? "done"
-                      : currentIssue.problem?.status === "declined"
-                      ? "reject"
-                      : currentIssue.data?.status === "pending"
-                      ? "to do"
-                      : currentIssue.data?.status === "in_progress"
-                      ? "progress"
-                      : currentIssue.data?.status === "in_review"
-                      ? "review"
-                      : currentIssue.data?.status === "done"
-                      ? "done"
-                      : currentIssue.data?.status === "declined"
-                      ? "reject"
-                      : currentIssue.status === "pending"
-                      ? "to do"
-                      : currentIssue.status === "in_progress"
-                      ? "progress"
-                      : currentIssue.status === "in_review"
-                      ? "review"
-                      : currentIssue.status === "done"
-                      ? "done"
-                      : currentIssue.status === "declined"
-                      ? "reject"
-                      : "to do"
+                        ? "progress"
+                        : currentIssue.problem?.status === "in_review"
+                          ? "review"
+                          : currentIssue.problem?.status === "done"
+                            ? "done"
+                            : currentIssue.problem?.status === "declined"
+                              ? "reject"
+                              : currentIssue.data?.status === "pending"
+                                ? "to do"
+                                : currentIssue.data?.status === "in_progress"
+                                  ? "progress"
+                                  : currentIssue.data?.status === "in_review"
+                                    ? "review"
+                                    : currentIssue.data?.status === "done"
+                                      ? "done"
+                                      : currentIssue.data?.status === "declined"
+                                        ? "reject"
+                                        : currentIssue.status === "pending"
+                                          ? "to do"
+                                          : currentIssue.status === "in_progress"
+                                            ? "progress"
+                                            : currentIssue.status === "in_review"
+                                              ? "review"
+                                              : currentIssue.status === "done"
+                                                ? "done"
+                                                : currentIssue.status === "declined"
+                                                  ? "reject"
+                                                  : "to do"
                   )} ml-3 py-1 inline-flex`}
                 >
                   {currentIssue.problem?.status === "pending"
                     ? "К выполнению"
                     : currentIssue.problem?.status === "in_progress"
-                    ? "В работе"
-                    : currentIssue.problem?.status === "in_review"
-                    ? "На проверке"
-                    : currentIssue.problem?.status === "done"
-                    ? "Выполнено"
-                    : currentIssue.problem?.status === "declined"
-                    ? "Отклонено"
-                    : currentIssue.data?.status === "pending"
-                    ? "К выполнению"
-                    : currentIssue.data?.status === "in_progress"
-                    ? "В работе"
-                    : currentIssue.data?.status === "in_review"
-                    ? "На проверке"
-                    : currentIssue.data?.status === "done"
-                    ? "Выполнено"
-                    : currentIssue.data?.status === "declined"
-                    ? "Отклонено"
-                    : currentIssue.status === "pending"
-                    ? "К выполнению"
-                    : currentIssue.status === "in_progress"
-                    ? "В работе"
-                    : currentIssue.status === "in_review"
-                    ? "На проверке"
-                    : currentIssue.status === "done"
-                    ? "Выполнено"
-                    : currentIssue.status === "declined"
-                    ? "Отклонено"
-                    : "К выполнению"}
+                      ? "В работе"
+                      : currentIssue.problem?.status === "in_review"
+                        ? "На проверке"
+                        : currentIssue.problem?.status === "done"
+                          ? "Выполнено"
+                          : currentIssue.problem?.status === "declined"
+                            ? "Отклонено"
+                            : currentIssue.data?.status === "pending"
+                              ? "К выполнению"
+                              : currentIssue.data?.status === "in_progress"
+                                ? "В работе"
+                                : currentIssue.data?.status === "in_review"
+                                  ? "На проверке"
+                                  : currentIssue.data?.status === "done"
+                                    ? "Выполнено"
+                                    : currentIssue.data?.status === "declined"
+                                      ? "Отклонено"
+                                      : currentIssue.status === "pending"
+                                        ? "К выполнению"
+                                        : currentIssue.status === "in_progress"
+                                          ? "В работе"
+                                          : currentIssue.status === "in_review"
+                                            ? "На проверке"
+                                            : currentIssue.status === "done"
+                                              ? "Выполнено"
+                                              : currentIssue.status === "declined"
+                                                ? "Отклонено"
+                                                : "К выполнению"}
                 </Badge>
               )}
             </DialogTitle>

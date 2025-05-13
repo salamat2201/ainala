@@ -27,6 +27,11 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
+interface ApiError {
+  errors?: Record<string, string[]>;
+  message?: string;
+}
+
 const formSchema = z
   .object({
     name: z
@@ -80,7 +85,7 @@ export default function SignUpPage() {
     if (error) {
       try {
         if (typeof error === "object" && error !== null) {
-          const errorObj = error as any;
+          const errorObj = error as ApiError;
           
           if (errorObj.errors && typeof errorObj.errors === "object") {
             const newErrors: Record<string, string> = {};
@@ -88,7 +93,7 @@ export default function SignUpPage() {
             Object.entries(errorObj.errors).forEach(([key, value]) => {
               if (Array.isArray(value) && value.length > 0) {
                 newErrors[key] = value[0];
-                form.setError(key as any, { 
+                form.setError(key as keyof FormData, { 
                   type: "manual", 
                   message: value[0] 
                 });

@@ -10,6 +10,14 @@ import {
   IssueFilters,
   Comment,
 } from "./types";
+import debounce from 'lodash/debounce'; 
+
+// Add this type definition at the top of the file with other types
+interface ApiError {
+  message?: string;
+  errors?: Record<string, string[]>;
+  status?: number;
+}
 
 // Fetch problem resources (categories, cities, districts)
 export const getProblemResources = async (): Promise<ProblemResources> => {
@@ -122,13 +130,12 @@ export const fetchIssuesList = async (
 ): Promise<IssueResponse> => {
   const queryParams = new URLSearchParams();
 
+  // Only add parameters if they are defined
   if (filters.status) queryParams.append("status", filters.status);
-  if (filters.search) queryParams.append("search", filters.search);
-  if (filters.category_id)
-    queryParams.append("category_id[]", filters.category_id);
+  if (filters.search && filters.search.trim() !== '') queryParams.append("search", filters.search);
+  if (filters.category_id) queryParams.append("category_id[]", filters.category_id);
   if (filters.city_id) queryParams.append("city_id", filters.city_id);
-  if (filters.district_id)
-    queryParams.append("district_id", filters.district_id);
+  if (filters.district_id) queryParams.append("district_id", filters.district_id);
   if (filters.from_date) queryParams.append("from_date", filters.from_date);
   if (filters.to_date) queryParams.append("to_date", filters.to_date);
   if (filters.page) queryParams.append("page", filters.page.toString());
@@ -215,3 +222,18 @@ export const adminCompleteIssue = async (
   });
   return response.data;
 };
+
+export const debouncedFetchIssuesList = debounce(async (
+  filters: IssueFilters,
+  callback: (response: IssueResponse) => void,
+  errorCallback: (error: ApiError | Error) => void
+) => {
+  try {
+    const response = await fetchIssuesList(filters);
+    callback(response);
+  } catch (error) {
+    errorCallback(error as ApiError | Error);
+  }
+}, 300);
+
+// Optimize the fetchIssuesList function

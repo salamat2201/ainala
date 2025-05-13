@@ -1,3 +1,4 @@
+// src/app/issues/page.tsx
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
@@ -49,13 +50,13 @@ import {
   updateIssueLikeStatus,
 } from "@/features/issues/issuesSlice";
 import { fetchIssuesList } from "@/features/issues/issuesService";
-import { 
-  Issue, 
-  IssueFilters, 
-  IssueStatus, 
-  City, 
-  Category, 
-  District 
+import {
+  Issue,
+  IssueFilters,
+  IssueStatus,
+  City,
+  Category,
+  District
 } from "@/features/issues/types";
 
 export default function IssuesPage() {
@@ -65,6 +66,7 @@ export default function IssuesPage() {
   const { toast } = useToast();
 
   const [searchQuery, setSearchQuery] = useState("");
+  const [tempSearchQuery, setTempSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedCity, setSelectedCity] = useState("all");
   const [selectedDistrict, setSelectedDistrict] = useState("all");
@@ -175,6 +177,17 @@ export default function IssuesPage() {
     fetchIssues
   ]);
 
+  const handleSearch = () => {
+    setSearchQuery(tempSearchQuery);
+    setCurrentPage(1);
+  };
+
+  const handleSearchKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      handleSearch();
+    }
+  };
+
   const handleLike = async (issueId: string) => {
     if (!isAuthenticated) {
       toast({
@@ -189,13 +202,13 @@ export default function IssuesPage() {
 
     try {
       setLikeLoadingStates(prev => ({ ...prev, [issueId]: true }));
-      
+
       const newLikedState = !likedIssues[issueId];
       const newCount = likeCounts[issueId] + (newLikedState ? 1 : -1);
-      
+
       setLikedIssues(prev => ({ ...prev, [issueId]: newLikedState }));
       setLikeCounts(prev => ({ ...prev, [issueId]: newCount }));
-      
+
       dispatch(updateIssueLikeStatus({
         issueId,
         liked: newLikedState,
@@ -206,10 +219,10 @@ export default function IssuesPage() {
     } catch {
       const prevLikedState = !likedIssues[issueId];
       const prevCount = likeCounts[issueId] + (prevLikedState ? 1 : -1);
-      
+
       setLikedIssues(prev => ({ ...prev, [issueId]: prevLikedState }));
       setLikeCounts(prev => ({ ...prev, [issueId]: prevCount }));
-      
+
       dispatch(updateIssueLikeStatus({
         issueId,
         liked: prevLikedState,
@@ -311,17 +324,16 @@ export default function IssuesPage() {
         <button
           key={day}
           onClick={() => handleDateSelect(new Date(year, month, day))}
-          className={`h-8 w-8 mx-auto rounded-full flex items-center justify-center text-sm ${
-            isSelectedFrom
+          className={`h-8 w-8 mx-auto rounded-full flex items-center justify-center text-sm ${isSelectedFrom
               ? "bg-blue-500 text-white font-medium"
               : isSelectedTo
-              ? "bg-blue-700 text-white font-medium"
-              : isInRange
-              ? "bg-blue-100 text-blue-700"
-              : isToday
-              ? "bg-gray-100 text-blue-600 font-medium"
-              : "text-gray-700 hover:bg-gray-100"
-          }`}
+                ? "bg-blue-700 text-white font-medium"
+                : isInRange
+                  ? "bg-blue-100 text-blue-700"
+                  : isToday
+                    ? "bg-gray-100 text-blue-600 font-medium"
+                    : "text-gray-700 hover:bg-gray-100"
+            }`}
         >
           {day}
         </button>
@@ -333,22 +345,22 @@ export default function IssuesPage() {
 
   const categories = resources?.categories
     ? [
-        { value: "all", label: "Все категории" },
-        ...resources.categories.map((category: Category) => ({
-          value: category.id,
-          label: category.name,
-        })),
-      ]
+      { value: "all", label: "Все категории" },
+      ...resources.categories.map((category: Category) => ({
+        value: category.id,
+        label: category.name,
+      })),
+    ]
     : [
-        { value: "all", label: "Все категории" },
-        { value: "roads", label: "Дороги" },
-        { value: "lighting", label: "Освещение" },
-        { value: "safety", label: "Безопасность" },
-        { value: "cleanliness", label: "Чистота" },
-        { value: "parks", label: "Парки" },
-        { value: "public_transport", label: "Общественный транспорт" },
-        { value: "other", label: "Другое" },
-      ];
+      { value: "all", label: "Все категории" },
+      { value: "roads", label: "Дороги" },
+      { value: "lighting", label: "Освещение" },
+      { value: "safety", label: "Безопасность" },
+      { value: "cleanliness", label: "Чистота" },
+      { value: "parks", label: "Парки" },
+      { value: "public_transport", label: "Общественный транспорт" },
+      { value: "other", label: "Другое" },
+    ];
 
   const renderSkeletonCards = () => {
     return Array(3)
@@ -444,17 +456,23 @@ export default function IssuesPage() {
         </div>
 
         <div className="flex flex-col sm:flex-row flex-wrap items-start sm:items-center gap-3">
-          <div className="relative flex-1 w-full">
-            <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
-            <Input
-              placeholder="Поиск проблем..."
-              className="pl-9 h-9 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-xs sm:text-sm !pl-[35px]"
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setCurrentPage(1);
-              }}
-            />
+          <div className="relative flex-1 w-full flex">
+            <div className="relative flex-1">
+              <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
+              <Input
+                placeholder="Поиск проблем..."
+                className="pl-9 h-9 w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-xs sm:text-sm !pl-[35px]"
+                value={tempSearchQuery}
+                onChange={(e) => setTempSearchQuery(e.target.value)}
+                onKeyPress={handleSearchKeyPress}
+              />
+            </div>
+            <Button
+              onClick={handleSearch}
+              className="ml-2 h-9 bg-blue-500 text-white hover:bg-blue-600"
+            >
+              Поиск
+            </Button>
           </div>
           <div>
             <Select
@@ -555,14 +573,14 @@ export default function IssuesPage() {
                 <FaCalendarAlt className="h-3.5 w-3.5 text-blue-500" />
                 {dateFrom && dateTo
                   ? `${format(dateFrom, "dd.MM.yyyy")} - ${format(
-                      dateTo,
-                      "dd.MM.yyyy"
-                    )}`
+                    dateTo,
+                    "dd.MM.yyyy"
+                  )}`
                   : dateFrom
-                  ? `От ${format(dateFrom, "dd.MM.yyyy")}`
-                  : dateTo
-                  ? `До ${format(dateTo, "dd.MM.yyyy")}`
-                  : "Выберите период"}
+                    ? `От ${format(dateFrom, "dd.MM.yyyy")}`
+                    : dateTo
+                      ? `До ${format(dateTo, "dd.MM.yyyy")}`
+                      : "Выберите период"}
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0" align="end">
@@ -710,6 +728,21 @@ export default function IssuesPage() {
               </Button>
             </Badge>
           )}
+          {searchQuery && (
+            <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100 flex gap-1 items-center">
+              Поиск: {searchQuery}
+              <Button
+                variant="ghost"
+                className="h-4 w-4 p-0 text-blue-800 hover:bg-transparent"
+                onClick={() => {
+                  setSearchQuery("");
+                  setTempSearchQuery("");
+                }}
+              >
+                ×
+              </Button>
+            </Badge>
+          )}
           {(dateFrom || dateTo) && (
             <Badge className="bg-orange-100 text-orange-800 hover:bg-orange-100 flex gap-1 items-center">
               Период: {dateFrom ? format(dateFrom, "dd.MM.yyyy") : ""}
@@ -798,24 +831,22 @@ export default function IssuesPage() {
                                       issue.status === "in_progress"
                                         ? "bg-yellow-100 text-yellow-800 hover:bg-yellow-100 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold"
                                         : issue.status === "in_review"
-                                        ? "bg-blue-100 text-blue-800 hover:bg-blue-100 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold"
-                                        : "bg-green-100 text-green-800 hover:bg-green-100 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold"
+                                          ? "bg-blue-100 text-blue-800 hover:bg-blue-100 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold"
+                                          : "bg-green-100 text-green-800 hover:bg-green-100 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold"
                                     }
                                   >
                                     {issue.status === "in_progress"
                                       ? "В работе"
                                       : issue.status === "in_review"
-                                      ? "На проверке"
-                                      : "Выполнено"}
+                                        ? "На проверке"
+                                        : "Выполнено"}
                                   </Badge>
-                                  {issue.location &&
-                                    issue.location.city &&
-                                    issue.location.city.name && (
-                                      <Badge className="bg-purple-100 text-purple-800 hover:bg-purple-100 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold">
-                                        <FaMapMarkerAlt className="mr-1 h-2 w-2" />
-                                        {issue.location.city.name}
-                                      </Badge>
-                                    )}
+                                  {issue.location?.city?.name && (
+                                    <Badge className="bg-purple-100 text-purple-800 hover:bg-purple-100 inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold">
+                                      <FaMapMarkerAlt className="mr-1 h-2 w-2" />
+                                      {issue.location.city.name}
+                                    </Badge>
+                                  )}
                                 </div>
                               </div>
                               <Link
@@ -878,15 +909,14 @@ export default function IssuesPage() {
                             </div>
                             {isAuthenticated && (
                               <Button
-                                className={`w-full sm:w-auto h-8 rounded-md px-3 ${
-                                  likedIssues[issue.problem_id] !== undefined
+                                className={`w-full sm:w-auto h-8 rounded-md px-3 ${likedIssues[issue.problem_id] !== undefined
                                     ? likedIssues[issue.problem_id]
                                       ? "bg-blue-500 text-white hover:bg-blue-600"
                                       : "bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200"
                                     : issue.likes.liked_by_user
-                                    ? "bg-blue-500 text-white hover:bg-blue-600"
-                                    : "bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200"
-                                }`}
+                                      ? "bg-blue-500 text-white hover:bg-blue-600"
+                                      : "bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200"
+                                  }`}
                                 onClick={() => handleLike(issue.problem_id.toString())}
                                 disabled={likeLoadingStates[issue.problem_id]}
                               >
@@ -897,8 +927,8 @@ export default function IssuesPage() {
                                       ? "Лайк"
                                       : "Нравится"
                                     : issue.likes.liked_by_user
-                                    ? "Лайк"
-                                    : "Нравится"}
+                                      ? "Лайк"
+                                      : "Нравится"}
                                 </span>
                               </Button>
                             )}
@@ -960,19 +990,18 @@ export default function IssuesPage() {
                   </h3>
                   <p className="text-sm sm:text-base text-gray-500 mb-4 sm:mb-6 px-4">
                     {searchQuery ||
-                    selectedCategory !== "all" ||
-                    selectedCity !== "all" ||
-                    selectedDistrict !== "all" ||
-                    dateFrom ||
-                    dateTo
+                      selectedCategory !== "all" ||
+                      selectedCity !== "all" ||
+                      selectedDistrict !== "all" ||
+                      dateFrom ||
+                      dateTo
                       ? "Попробуйте изменить параметры поиска"
-                      : `В разделе "${
-                          currentTab === "in_progress"
-                            ? "В работе"
-                            : currentTab === "in_review"
-                            ? "На проверке"
-                            : "Выполнено"
-                        }" пока нет проблем`}
+                      : `В разделе "${currentTab === "in_progress"
+                        ? "В работе"
+                        : currentTab === "in_review"
+                          ? "На проверке"
+                          : "Выполнено"
+                      }" пока нет проблем`}
                   </p>
                   {isAuthenticated && (
                     <Link href="/account/add-issue">

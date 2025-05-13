@@ -415,6 +415,7 @@ const issuesSlice = createSlice({
         const { issueId, liked, count } = action.payload;
         const likeStatus = { liked_by_user: liked, count };
 
+        // Update the current issue if it's the one being liked
         if (state.currentIssue) {
           if ("data" in state.currentIssue && state.currentIssue.data) {
             if (state.currentIssue.data.problem_id?.toString() === issueId) {
@@ -422,6 +423,7 @@ const issuesSlice = createSlice({
             }
           } else if (
             "problem" in state.currentIssue &&
+            state.currentIssue.problem &&
             state.currentIssue.problem.problem_id?.toString() === issueId
           ) {
             state.currentIssue.problem.likes = likeStatus;
@@ -433,17 +435,19 @@ const issuesSlice = createSlice({
           }
         }
 
+        // Update the issue in the cache
         if (state.issuesById[issueId]) {
           const issue = state.issuesById[issueId];
-          if ("problem" in issue) {
+          if ("problem" in issue && issue.problem) {
             issue.problem.likes = likeStatus;
-          } else if ("data" in issue) {
+          } else if ("data" in issue && issue.data) {
             issue.data.likes = likeStatus;
           } else if ("problem_id" in issue) {
             issue.likes = likeStatus;
           }
         }
 
+        // Update the issue in the issues list if present
         if (state.issuesList && state.issuesList.data) {
           state.issuesList.data = state.issuesList.data.map((issue) =>
             issue.problem_id?.toString() === issueId
@@ -452,6 +456,7 @@ const issuesSlice = createSlice({
           );
         }
 
+        // Update the issue in the user issues list if present
         if (state.userIssues && state.userIssues.data) {
           state.userIssues.data = state.userIssues.data.map((issue) =>
             issue.problem_id?.toString() === issueId
@@ -909,7 +914,8 @@ const issuesSlice = createSlice({
       .addCase(adminCompleteIssue.rejected, (state, action) => {
         state.isSubmitting = false;
         state.error = action.payload as string;
-      });
+      })
+
   },
 });
 
